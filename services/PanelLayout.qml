@@ -165,11 +165,21 @@ Singleton {
         return out
     }
 
+    function normaliseColorSpec(v, allowedTokens) {
+        if (typeof v !== "string") return ""
+        const s = v.trim()
+        if (!s) return ""
+        if (allowedTokens.includes(s)) return s
+        return /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(s) ? s : ""
+    }
+
     function normalise(p, edge) {
         const vertical = isVertical(edge)
+        const optNum = (v, lo, hi) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)))
+            ? Math.max(lo, Math.min(hi, Number(v))) : null
         return {
             edge: edge,
-            width: ["fill", "fit", "islands", "custom"].includes(p.width) ? p.width : "islands",
+            width: ["fill", "fit", "islands", "dock", "capsules", "custom"].includes(p.width) ? p.width : "islands",
             align: ["start", "center", "end"].includes(p.align) ? p.align : "center",
             length: Math.max(10, Math.min(100, p.length || 60)),
             look: p.look === "solid" ? "solid" : "glass",
@@ -177,6 +187,12 @@ Singleton {
             size: Math.max(minSize, Math.min(maxSize, p.size || (vertical ? 46 : 42))),
             spacing: Math.max(-16, Math.min(16, Number.isFinite(p.spacing) ? p.spacing : 7)),
             visibility: ["always", "autohide", "below"].includes(p.visibility) ? p.visibility : "always",
+            bgColor: normaliseColorSpec(p.bgColor, ["crust", "base", "surface0", "surface1", "accent"]),
+            borderColor: normaliseColorSpec(p.borderColor, ["hairline", "accent", "cyan", "rose"]),
+            borderWidth: optNum(p.borderWidth, 0, 4),
+            opacity: optNum(p.opacity, 0, 1),
+            radius: optNum(p.radius, 0, 32),
+            margin: optNum(p.margin, 0, 24),
             // Indices stay aligned with the stored list so edits address
             // the entry the panel shows; unknown ids render as nothing.
             items: (p.items || []).map(w => typeof w === "string" ? { id: w } : (w && w.id ? w : { id: "" }))
@@ -240,10 +256,28 @@ Singleton {
         edit(output, panels => {
             const p = find(panels, edge)
             if (!p) return
+            const optionalKeys = ["bgColor", "borderColor", "borderWidth", "opacity", "radius", "margin"]
+            if (optionalKeys.includes(key) && (value === null || value === undefined || value === "")) {
+                delete p[key]
+                return
+            }
             if (key === "size") value = Math.max(minSize, Math.min(maxSize, value))
             if (key === "spacing") value = Math.max(-16, Math.min(16, value))
             if (key === "length") value = Math.max(10, Math.min(100, value))
+            if (key === "borderWidth") value = Math.max(0, Math.min(4, Math.round(Number(value))))
+            if (key === "opacity") value = Math.round(Math.max(0, Math.min(1, Number(value))) * 100) / 100
+            if (key === "radius") value = Math.max(0, Math.min(32, Math.round(Number(value))))
+            if (key === "margin") value = Math.max(0, Math.min(24, Math.round(Number(value))))
             p[key] = value
+        })
+    }
+
+    function resetPanelStyle(output, edge) {
+        edit(output, panels => {
+            const p = find(panels, edge)
+            if (!p) return
+            for (const k of ["bgColor", "borderColor", "borderWidth", "opacity", "radius", "margin"])
+                delete p[k]
         })
     }
 
@@ -353,9 +387,30 @@ Singleton {
         return out
     }
 
+    // Panel edits are interactive: a settings slider calls save() on every
+    // pixel. Writing the file and then re-reading it for each step made the
+    // shell deep-copy, re-serialise and re-lay-out every monitor dozens of
+    // times a second. Coalesce the writes, and skip the reload when the file
+    // contains the state already in memory.
+    property string _pendingSave: ""
+
     function save() {
-        file.setText(JSON.stringify(data, null, 2) + "\n")
+        _pendingSave = JSON.stringify(data, null, 2) + "\n"
+        saveDelay.restart()
     }
+
+    function flush() {
+        if (_pendingSave === "") return
+        const text = _pendingSave
+        _pendingSave = ""
+        file.setText(text)
+        // The debounce means this is the only write; finish it before a
+        // reload or a slider's next step can supersede it.
+        file.waitForJob()
+    }
+
+    Timer { id: saveDelay; interval: 120; onTriggered: root.flush() }
+    Component.onDestruction: root.flush()
 
     FileView {
         id: file
@@ -364,9 +419,17 @@ Singleton {
         path: root.path
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            reload()
+            // With preload disabled, reload only invalidates the cached
+            // contents. Request them again so external saves reach panels.
+            text()
+        }
         onLoaded: {
             try {
+                // Our own write (or an external writer that produced exactly
+                // the state already in memory): nothing to re-apply.
+                if (text() === JSON.stringify(root.data, null, 2) + "\n") return
                 const parsed = JSON.parse(text())
                 const migrated = root.migrate(parsed)
                 root.data = migrated

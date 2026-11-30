@@ -468,12 +468,12 @@ PanelWindow {
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: controls.implicitWidth + 12
+                width: controls.implicitWidth + 14
                 height: 44
-                radius: 16
-                color: Theme.alpha(root.cBase, 0.86)
+                radius: Theme.archiveGroupRadius
+                color: Theme.alpha(root.cBase, 0.90)
                 border.width: 1
-                border.color: Theme.alpha(root.cText, 0.08)
+                border.color: Theme.alpha(root.cAccent, 0.35)
 
                 Row {
                     id: controls
@@ -496,11 +496,11 @@ PanelWindow {
                     Rectangle {
                         width: 190
                         height: 32
-                        radius: 11
+                        radius: Theme.archiveRadius
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.alpha(root.cCrust, 0.5)
-                        border.width: root.searching ? 1 : 0
-                        border.color: root.cAccent
+                        color: Theme.alpha(root.cCrust, 0.6)
+                        border.width: 1
+                        border.color: root.searching ? root.cAccent : Theme.alpha(root.cText, 0.08)
                         Row {
                             anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                             spacing: 8
@@ -601,28 +601,34 @@ PanelWindow {
         signal clicked()
 
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-        width: chipRow.implicitWidth + 26
+        width: chipRow.implicitWidth + 24
         height: 32
-        radius: 11
-        color: solid ? picker.cAccent : on ? Theme.alpha(picker.cAccent, 0.2) : chipArea.containsMouse ? Theme.alpha(picker.cText, 0.07) : "transparent"
+        radius: Theme.archiveRadius
+        color: solid ? Theme.alpha(picker.cAccent, 0.24) : on ? Theme.alpha(picker.cAccent, 0.16) : chipArea.containsMouse ? Theme.alpha(picker.cText, 0.07) : "transparent"
+        border.width: solid || on ? 1 : 0
+        border.color: solid ? picker.cAccent : Theme.alpha(picker.cAccent, 0.45)
         Behavior on color { ColorAnimation { duration: 140 } }
 
         Row {
             id: chipRow
             anchors.centerIn: parent
             spacing: 7
-            Icon {
+            Item {
                 visible: chip.icon !== ""
-                name: chip.icon || "square"
-                size: 14
-                color: chip.on ? picker.cAccent : picker.cSub
+                width: 15; height: 15
                 anchors.verticalCenter: parent.verticalCenter
+                Icon {
+                    anchors.centerIn: parent
+                    name: chip.icon || "square"
+                    size: 14
+                    color: chip.solid || chip.on ? picker.cAccent : picker.cSub
+                }
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: chip.label
-                color: chip.solid ? picker.cCrust : chip.on ? picker.cAccent : picker.cSub
-                font { family: Theme.font; pixelSize: 12; bold: true }
+                color: chip.solid || chip.on ? picker.cText : picker.cSub
+                font { family: Theme.monoFont; pixelSize: 11; bold: chip.solid || chip.on }
             }
             Rectangle {
                 visible: chip.key !== ""

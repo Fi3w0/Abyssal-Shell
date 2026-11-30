@@ -44,9 +44,8 @@ ShellRoot {
             WindowSwitcher { screen: monitor.modelData; output: monitor.modelData.name }
             Welcome { screen: monitor.modelData }
 
-            // Edit mode
+            // Edit mode (unified inside PanelSettings; EditPill only for 0-panel recovery)
             EditPill { screen: monitor.modelData; output: monitor.modelData.name }
-            WidgetSidebar { screen: monitor.modelData; output: monitor.modelData.name }
             PositionOverlay { screen: monitor.modelData; output: monitor.modelData.name }
 
             LazyLoader {

@@ -20,14 +20,14 @@ Item {
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: 6
-        radius: 3
-        color: Theme.alpha(Theme.text, 0.10)
+        height: 3
+        radius: 2
+        color: Theme.alpha(Theme.text, 0.14)
 
         Rectangle {
             width: Math.max(height, parent.width * root.value)
             height: parent.height
-            radius: 3
+            radius: 2
             color: root.fill
         }
     }
@@ -35,11 +35,11 @@ Item {
     Rectangle {
         x: Math.max(0, Math.min(root.width - width, root.width * root.value - width / 2))
         anchors.verticalCenter: parent.verticalCenter
-        width: 16
-        height: 16
-        radius: 8
+        width: 12
+        height: 12
+        radius: 6
         color: Theme.text
-        border.width: 3
+        border.width: 2
         border.color: root.fill
         scale: area.pressed ? 1.15 : 1
         Behavior on scale { NumberAnimation { duration: 120 } }

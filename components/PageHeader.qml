@@ -15,29 +15,35 @@ RowLayout {
     signal back()
     signal toggled()
 
-    spacing: 10
+    spacing: 8
     Layout.fillWidth: true
     Layout.bottomMargin: 4
 
-    BarButton {
+    ArchiveActionButton {
         visible: root.showBack
-        implicitWidth: 28
-        implicitHeight: 28
+        implicitWidth: 26
+        implicitHeight: 26
         icon: "chevron-left"
-        iconSize: 14
+        iconSize: 13
         onClicked: root.back()
     }
-    Icon {
+    Item {
         visible: !root.showBack
-        name: root.icon
-        size: 16
-        stroke: 1.7
-        color: Theme.subtext
+        Layout.preferredWidth: 20
+        Layout.preferredHeight: 20
+        Layout.alignment: Qt.AlignVCenter
+        Icon {
+            anchors.centerIn: parent
+            name: root.icon
+            size: 15
+            stroke: 1.7
+            color: Theme.accent
+        }
     }
     Text {
-        text: root.title
+        text: root.title.toUpperCase()
         color: Theme.text
-        font { family: Theme.font; pixelSize: 13; weight: Font.Medium }
+        font { family: Theme.monoFont; pixelSize: 12; bold: true; letterSpacing: 1.2 }
         Layout.fillWidth: true
     }
     Switch {

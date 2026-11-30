@@ -30,14 +30,16 @@ PopupWindow {
     // being torn down crashed in QQuickItem::mapToScene.
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
-    Rectangle {
+    ArchiveFrame {
         id: bg
         anchors.fill: parent
         implicitHeight: col.implicitHeight + 12
-        radius: 14
-        color: Theme.glassStrong
-        border.width: 1
-        border.color: Theme.alpha(Theme.text, 0.10)
+        ocean: true
+        shaft: false
+        corners: true
+        cornerLength: 8
+        radius: Theme.archiveGroupRadius
+        border.color: Theme.archiveGlowEdge
 
         Column {
             id: col
@@ -103,9 +105,9 @@ PopupWindow {
         signal activated()
 
         width: col.width
-        height: 32
-        radius: 8
-        color: ma.containsMouse && enabled ? Theme.alpha(Theme.accent, 0.18) : "transparent"
+        height: 30
+        radius: Theme.archiveRadius - 1
+        color: ma.containsMouse && enabled ? Theme.accentSoft : "transparent"
 
         Row {
             anchors.fill: parent

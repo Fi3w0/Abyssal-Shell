@@ -1,0 +1,378 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="780" viewBox="0 0 1240 780">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#0f1526"/>
+      <stop offset="55%" stop-color="#0b101d"/>
+      <stop offset="100%" stop-color="#080c16"/>
+    </linearGradient>
+    <linearGradient id="shaft" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#9b82f3" stop-opacity="0.06"/>
+      <stop offset="50%" stop-color="#9b82f3" stop-opacity="0.015"/>
+      <stop offset="100%" stop-color="#9b82f3" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141c33"/>
+      <stop offset="100%" stop-color="#090d18"/>
+    </linearGradient>
+    <linearGradient id="activeNav" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9b82f3" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#9b82f3" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer canvas -->
+  <rect width="1240" height="780" fill="#060911"/>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       LEFT WINDOW: ABYSSAL SETTINGS · look > panels
+       ══════════════════════════════════════════════════════════════════ -->
+  <g transform="translate(18, 18)">
+    <rect width="594" height="744" rx="10" fill="url(#bg)" stroke="#1e2640"/>
+    <polygon points="140,0 440,0 260,744 60,744" fill="url(#shaft)"/>
+
+    <!-- Window titlebar -->
+    <rect width="594" height="36" rx="10" fill="#090d18"/>
+    <rect y="26" width="594" height="10" fill="#090d18"/>
+    <line x1="0" y1="36" x2="594" y2="36" stroke="#1a2138"/>
+    <text x="16" y="22" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">abyssal</text>
+    <text x="72" y="22" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">· settings · panels</text>
+    <text x="540" y="22" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="11">–   □   ×</text>
+
+    <!-- Quiet left sidebar -->
+    <rect x="0" y="36" width="128" height="672" fill="#080c16" fill-opacity="0.7"/>
+    <line x1="128" y1="36" x2="128" y2="708" stroke="#1a2138"/>
+    <text x="16" y="64" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› Overview</text>
+    <text x="16" y="88" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">⌄ Look</text>
+    <text x="26" y="112" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">Theme</text>
+    <rect x="0" y="122" width="128" height="28" fill="url(#activeNav)"/>
+    <rect x="0" y="122" width="2.5" height="28" fill="#9b82f3"/>
+    <text x="26" y="140" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">Panels</text>
+    <text x="26" y="164" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">Wallpaper</text>
+    <text x="16" y="192" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› Desktop</text>
+    <text x="16" y="216" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› Input</text>
+    <text x="16" y="240" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› System</text>
+
+    <!-- Page header -->
+    <g transform="translate(148, 52)">
+      <text x="0" y="10" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="9">look &gt; panels</text>
+      <text x="0" y="34" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700">Panels</text>
+      <text x="0" y="51" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">Shape, placement and per-panel surface overrides.</text>
+      <rect x="310" y="14" width="118" height="26" rx="6" fill="#0d1221" stroke="#263050"/>
+      <text x="369" y="31" text-anchor="middle" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">Live shell editor</text>
+    </g>
+
+    <!-- Group 1: Desktop preview (interactive, click a panel to select) -->
+    <g transform="translate(148, 118)">
+      <rect width="428" height="176" rx="9" fill="#101628" fill-opacity="0.72" stroke="#1f2842"/>
+      <!-- 2 diagonal corner brackets -->
+      <path d="M0,12 L0,0 L12,0 M416,176 L428,176 L428,164" fill="none" stroke="#9b82f3" stroke-width="2"/>
+      <text x="14" y="22" fill="#9b82f3" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.2">PANEL PREVIEW</text>
+      <line x1="112" y1="18" x2="322" y2="18" stroke="#1f2842"/>
+      <text x="414" y="22" text-anchor="end" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="9">DP-1 · Top selected</text>
+
+      <!-- Desktop canvas -->
+      <g transform="translate(14, 34)">
+        <rect width="400" height="128" rx="7" fill="url(#desk)" stroke="#1f2842"/>
+        <!-- Top panel: Capsules (selected, quiet glow outline) -->
+        <g transform="translate(12, 8)">
+          <rect x="0" y="0" width="70" height="18" rx="9" fill="#131a30" stroke="#9b82f3"/>
+          <rect x="8" y="6" width="14" height="6" rx="3" fill="#9b82f3"/>
+          <circle cx="29" cy="9" r="2.5" fill="#4f5a7d"/><circle cx="38" cy="9" r="2.5" fill="#4f5a7d"/>
+          <rect x="160" y="0" width="56" height="18" rx="9" fill="#131a30" stroke="#9b82f3"/>
+          <text x="188" y="12" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="8">18:10</text>
+          <rect x="306" y="0" width="70" height="18" rx="9" fill="#131a30" stroke="#9b82f3"/>
+          <circle cx="322" cy="9" r="2.5" fill="#7c87a8"/><circle cx="336" cy="9" r="2.5" fill="#7c87a8"/><circle cx="350" cy="9" r="2.5" fill="#9b82f3"/>
+        </g>
+        <!-- Quiet window -->
+        <rect x="92" y="36" width="216" height="58" rx="6" fill="#0b101d" stroke="#1f2842"/>
+        <text x="200" y="68" text-anchor="middle" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="9">Click any panel to edit</text>
+        <!-- Bottom panel: Dock -->
+        <g transform="translate(118, 102)">
+          <rect width="164" height="20" rx="7" fill="#131a30" stroke="#263050"/>
+          <rect x="14" y="4" width="12" height="12" rx="3" fill="#232e4f"/>
+          <rect x="34" y="4" width="12" height="12" rx="3" fill="#232e4f"/>
+          <rect x="54" y="4" width="12" height="12" rx="3" fill="#232e4f"/>
+          <line x1="76" y1="5" x2="76" y2="15" stroke="#263050"/>
+          <rect x="86" y="4" width="12" height="12" rx="3" fill="#232e4f"/>
+          <rect x="106" y="4" width="12" height="12" rx="3" fill="#232e4f"/>
+          <rect x="126" y="4" width="24" height="12" rx="3" fill="#1c2542"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- Group 2: Shape -->
+    <g transform="translate(148, 308)">
+      <rect width="428" height="104" rx="9" fill="#101628" fill-opacity="0.72" stroke="#1f2842"/>
+      <path d="M0,12 L0,0 L12,0 M416,104 L428,104 L428,92" fill="none" stroke="#9b82f3" stroke-width="2"/>
+      <text x="14" y="22" fill="#9b82f3" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.2">PANEL SHAPE</text>
+      <line x1="100" y1="18" x2="414" y2="18" stroke="#1f2842"/>
+
+      <g transform="translate(14, 34)">
+        <!-- 6 quiet shape tiles -->
+        <rect x="0"   y="0" width="62" height="54" rx="6" fill="#0c1120" stroke="#1f2842"/>
+        <rect x="8"   y="16" width="46" height="8" rx="1" fill="#4f5a7d"/>
+        <text x="31"  y="43" text-anchor="middle" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="9">Fill</text>
+
+        <rect x="68"  y="0" width="62" height="54" rx="6" fill="#0c1120" stroke="#1f2842"/>
+        <rect x="82"  y="16" width="34" height="8" rx="4" fill="#4f5a7d"/>
+        <text x="99"  y="43" text-anchor="middle" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="9">Fit</text>
+
+        <rect x="136" y="0" width="62" height="54" rx="6" fill="#0c1120" stroke="#1f2842"/>
+        <rect x="143" y="16" width="14" height="8" rx="4" fill="#4f5a7d"/>
+        <rect x="160" y="16" width="14" height="8" rx="4" fill="#4f5a7d"/>
+        <rect x="177" y="16" width="14" height="8" rx="4" fill="#4f5a7d"/>
+        <text x="167" y="43" text-anchor="middle" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="9">Islands</text>
+
+        <rect x="204" y="0" width="62" height="54" rx="6" fill="#0c1120" stroke="#1f2842"/>
+        <rect x="214" y="14" width="42" height="11" rx="4" fill="#4f5a7d"/>
+        <line x1="220" y1="26" x2="250" y2="26" stroke="#8b95b5" stroke-width="1"/>
+        <text x="235" y="43" text-anchor="middle" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="9">Dock</text>
+
+        <rect x="272" y="0" width="62" height="54" rx="6" fill="#171e38" stroke="#9b82f3"/>
+        <rect x="278" y="16" width="10" height="8" rx="4" fill="#9b82f3"/>
+        <rect x="291" y="16" width="10" height="8" rx="4" fill="#9b82f3"/>
+        <rect x="304" y="16" width="10" height="8" rx="4" fill="#9b82f3"/>
+        <rect x="317" y="16" width="10" height="8" rx="4" fill="#9b82f3"/>
+        <text x="303" y="43" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700">Capsules</text>
+
+        <rect x="340" y="0" width="60" height="54" rx="6" fill="#0c1120" stroke="#1f2842"/>
+        <rect x="352" y="16" width="36" height="8" rx="2" fill="none" stroke="#4f5a7d" stroke-dasharray="3 2"/>
+        <text x="370" y="43" text-anchor="middle" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="9">Custom</text>
+      </g>
+    </g>
+
+    <!-- Group 3: Panel appearance (exact Field rows like VisualRefinement.svg) -->
+    <g transform="translate(148, 426)">
+      <rect width="428" height="266" rx="9" fill="#101628" fill-opacity="0.72" stroke="#1f2842"/>
+      <path d="M0,12 L0,0 L12,0 M416,266 L428,266 L428,254" fill="none" stroke="#9b82f3" stroke-width="2"/>
+      <text x="14" y="22" fill="#9b82f3" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.2">PANEL APPEARANCE</text>
+      <line x1="138" y1="18" x2="310" y2="18" stroke="#1f2842"/>
+      <rect x="318" y="8" width="96" height="21" rx="5" fill="#0c1120" stroke="#263050"/>
+      <text x="366" y="22" text-anchor="middle" fill="#9ea8c7" font-family="JetBrains Mono, monospace" font-size="9">Reset to theme</text>
+
+      <!-- Row 1: Surface colour -->
+      <text x="14" y="54" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Surface colour</text>
+      <rect x="244" y="38" width="170" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <rect x="251" y="44" width="12" height="12" rx="3" fill="#141c33" stroke="#3c476b"/>
+      <text x="270" y="54" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">Inherit theme</text>
+      <text x="402" y="54" text-anchor="end" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">⌄</text>
+      <line x1="14" y1="70" x2="414" y2="70" stroke="#1a2138"/>
+
+      <!-- Row 2: Border -->
+      <text x="14" y="96" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Border</text>
+      <rect x="244" y="80" width="96" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="254" y="96" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">Hairline</text>
+      <text x="330" y="96" text-anchor="end" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">⌄</text>
+      <rect x="348" y="80" width="44" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="370" y="96" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">1</text>
+      <text x="412" y="96" text-anchor="end" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">px</text>
+      <line x1="14" y1="112" x2="414" y2="112" stroke="#1a2138"/>
+
+      <!-- Row 3: Opacity (thin 2px slider + boxed numeric, exact VisualRefinement style) -->
+      <text x="14" y="138" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Panel opacity</text>
+      <line x1="234" y1="134" x2="338" y2="134" stroke="#263050" stroke-width="2"/>
+      <line x1="234" y1="134" x2="318" y2="134" stroke="#9b82f3" stroke-width="2"/>
+      <circle cx="318" cy="134" r="5" fill="#e6eaf5"/>
+      <rect x="348" y="122" width="44" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="370" y="138" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">86</text>
+      <text x="410" y="138" text-anchor="end" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">%</text>
+      <line x1="14" y1="154" x2="414" y2="154" stroke="#1a2138"/>
+
+      <!-- Row 4: Corner rounding -->
+      <text x="14" y="180" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Corner rounding</text>
+      <line x1="234" y1="176" x2="338" y2="176" stroke="#263050" stroke-width="2"/>
+      <line x1="234" y1="176" x2="286" y2="176" stroke="#9b82f3" stroke-width="2"/>
+      <circle cx="286" cy="176" r="5" fill="#e6eaf5"/>
+      <rect x="348" y="164" width="44" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="370" y="180" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">12</text>
+      <text x="412" y="180" text-anchor="end" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">px</text>
+      <line x1="14" y1="196" x2="414" y2="196" stroke="#1a2138"/>
+
+      <!-- Row 5: Edge margin -->
+      <text x="14" y="222" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Edge margin</text>
+      <line x1="234" y1="218" x2="338" y2="218" stroke="#263050" stroke-width="2"/>
+      <line x1="234" y1="218" x2="268" y2="218" stroke="#9b82f3" stroke-width="2"/>
+      <circle cx="268" cy="218" r="5" fill="#e6eaf5"/>
+      <rect x="348" y="206" width="44" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="370" y="222" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">8</text>
+      <text x="412" y="222" text-anchor="end" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">px</text>
+      <line x1="14" y1="238" x2="414" y2="238" stroke="#1a2138"/>
+
+      <!-- Footer note -->
+      <text x="14" y="256" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="9">Also available live in Shell Edit Mode under the Style tab.</text>
+    </g>
+
+    <!-- Bottom status bar -->
+    <rect x="0" y="708" width="594" height="36" rx="10" fill="#090d18"/>
+    <rect x="0" y="708" width="594" height="10" fill="#090d18"/>
+    <line x1="0" y1="708" x2="594" y2="708" stroke="#1a2138"/>
+    <circle cx="148" cy="726" r="3" fill="#4ade80"/>
+    <text x="158" y="730" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="10">Synced with layout.json</text>
+    <rect x="444" y="715" width="56" height="22" rx="5" fill="#0d1221" stroke="#263050"/>
+    <text x="472" y="730" text-anchor="middle" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="9">Undo</text>
+    <rect x="508" y="715" width="70" height="22" rx="5" fill="#1c1938" stroke="#9b82f3"/>
+    <text x="543" y="730" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="9">Apply</text>
+  </g>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       RIGHT WINDOW: ABYSSAL SETTINGS · look > theme
+       ══════════════════════════════════════════════════════════════════ -->
+  <g transform="translate(628, 18)">
+    <rect width="594" height="744" rx="10" fill="url(#bg)" stroke="#1e2640"/>
+    <polygon points="140,0 440,0 260,744 60,744" fill="url(#shaft)"/>
+
+    <!-- Window titlebar -->
+    <rect width="594" height="36" rx="10" fill="#090d18"/>
+    <rect y="26" width="594" height="10" fill="#090d18"/>
+    <line x1="0" y1="36" x2="594" y2="36" stroke="#1a2138"/>
+    <text x="16" y="22" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">abyssal</text>
+    <text x="72" y="22" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">· settings · theme</text>
+    <text x="540" y="22" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="11">–   □   ×</text>
+
+    <!-- Quiet left sidebar -->
+    <rect x="0" y="36" width="128" height="672" fill="#080c16" fill-opacity="0.7"/>
+    <line x1="128" y1="36" x2="128" y2="708" stroke="#1a2138"/>
+    <text x="16" y="64" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› Overview</text>
+    <text x="16" y="88" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">⌄ Look</text>
+    <rect x="0" y="96" width="128" height="28" fill="url(#activeNav)"/>
+    <rect x="0" y="96" width="2.5" height="28" fill="#9b82f3"/>
+    <text x="26" y="114" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">Theme</text>
+    <text x="26" y="140" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">Panels</text>
+    <text x="26" y="164" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">Wallpaper</text>
+    <text x="16" y="192" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› Desktop</text>
+    <text x="16" y="216" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› Input</text>
+    <text x="16" y="240" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">› System</text>
+
+    <!-- Page header -->
+    <g transform="translate(148, 52)">
+      <text x="0" y="10" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="9">look &gt; theme</text>
+      <text x="0" y="34" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700">Theme</text>
+      <text x="0" y="51" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="10">Generate a balanced palette from a seed or tune each token.</text>
+    </g>
+
+    <!-- Group 1: Generate palette (clean Field rows, no dashboard clutter) -->
+    <g transform="translate(148, 118)">
+      <rect width="428" height="248" rx="9" fill="#101628" fill-opacity="0.72" stroke="#1f2842"/>
+      <path d="M0,12 L0,0 L12,0 M416,248 L428,248 L428,236" fill="none" stroke="#9b82f3" stroke-width="2"/>
+      <text x="14" y="22" fill="#9b82f3" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.2">GENERATE PALETTE</text>
+      <line x1="138" y1="18" x2="310" y2="18" stroke="#1f2842"/>
+      <rect x="318" y="8" width="96" height="21" rx="5" fill="#1c1938" stroke="#9b82f3"/>
+      <text x="366" y="22" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="9">Apply palette</text>
+
+      <!-- Row 1: Seed colour -->
+      <text x="14" y="54" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Seed colour</text>
+      <rect x="218" y="38" width="24" height="24" rx="5" fill="#9b82f3" stroke="#3c476b"/>
+      <rect x="248" y="38" width="90" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="293" y="54" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">#9b82f3</text>
+      <rect x="346" y="38" width="68" height="24" rx="5" fill="#0c1120" stroke="#263050"/>
+      <text x="380" y="54" text-anchor="middle" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">Random</text>
+      <line x1="14" y1="70" x2="414" y2="70" stroke="#1a2138"/>
+
+      <!-- Row 2: Harmony -->
+      <text x="14" y="96" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Harmony</text>
+      <rect x="244" y="80" width="170" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="254" y="96" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">Analogous</text>
+      <text x="402" y="96" text-anchor="end" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">⌄</text>
+      <line x1="14" y1="112" x2="414" y2="112" stroke="#1a2138"/>
+
+      <!-- Row 3: Surface depth -->
+      <text x="14" y="138" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="11">Surface depth</text>
+      <rect x="244" y="122" width="170" height="24" rx="5" fill="#0b101d" stroke="#263050"/>
+      <text x="254" y="138" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="10">Abyssal dark</text>
+      <text x="402" y="138" text-anchor="end" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="10">⌄</text>
+      <line x1="14" y1="154" x2="414" y2="154" stroke="#1a2138"/>
+
+      <!-- Quiet 13-token preview bar -->
+      <text x="14" y="175" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="9">Preview · 13 tokens (surfaces, text, accents, states)</text>
+      <g transform="translate(14, 185)">
+        <rect x="0"   y="0" width="28" height="28" rx="4" fill="#080c16" stroke="#1f2842"/>
+        <rect x="31"  y="0" width="28" height="28" rx="4" fill="#0f1526" stroke="#1f2842"/>
+        <rect x="62"  y="0" width="28" height="28" rx="4" fill="#171f38" stroke="#1f2842"/>
+        <rect x="93"  y="0" width="28" height="28" rx="4" fill="#212c4d" stroke="#1f2842"/>
+        <rect x="124" y="0" width="28" height="28" rx="4" fill="#6b7594" stroke="#1f2842"/>
+        <rect x="155" y="0" width="28" height="28" rx="4" fill="#e6eaf5" stroke="#1f2842"/>
+        <rect x="186" y="0" width="28" height="28" rx="4" fill="#9ea8c7" stroke="#1f2842"/>
+        <rect x="217" y="0" width="28" height="28" rx="4" fill="#9b82f3" stroke="#e6eaf5"/>
+        <rect x="248" y="0" width="28" height="28" rx="4" fill="#67b8f5" stroke="#1f2842"/>
+        <rect x="279" y="0" width="28" height="28" rx="4" fill="#e879a9" stroke="#1f2842"/>
+        <rect x="310" y="0" width="28" height="28" rx="4" fill="#f0b865" stroke="#1f2842"/>
+        <rect x="341" y="0" width="28" height="28" rx="4" fill="#f07178" stroke="#1f2842"/>
+        <rect x="372" y="0" width="28" height="28" rx="4" fill="#63d19a" stroke="#1f2842"/>
+      </g>
+      <text x="14" y="233" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="9">Applies as one undoable step. Fine-tune individual tokens below.</text>
+    </g>
+
+    <!-- Group 2: Live theme preview -->
+    <g transform="translate(148, 380)">
+      <rect width="428" height="156" rx="9" fill="url(#desk)" stroke="#1f2842"/>
+      <!-- Top bar -->
+      <rect x="12" y="10" width="404" height="22" rx="11" fill="#101628" fill-opacity="0.82" stroke="#1f2842"/>
+      <rect x="22" y="18" width="16" height="5" rx="2.5" fill="#9b82f3"/>
+      <circle cx="44" cy="20.5" r="2.5" fill="#5b6587"/>
+      <text x="214" y="24" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="9">18:10</text>
+      <text x="404" y="24" text-anchor="end" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="8">77 upd · AI 34%</text>
+
+      <!-- Terminal -->
+      <rect x="12" y="42" width="208" height="94" rx="6" fill="#0b101d" stroke="#9b82f3"/>
+      <text x="22" y="58" fill="#7c87a8" font-family="JetBrains Mono, monospace" font-size="8">terminal · ~/abyssal</text>
+      <line x1="20" y1="64" x2="210" y2="64" stroke="#1a2138"/>
+      <text x="22" y="80" fill="#67b8f5" font-family="JetBrains Mono, monospace" font-size="9">~ › git status</text>
+      <text x="22" y="96" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="9">on branch main</text>
+      <text x="22" y="112" fill="#63d19a" font-family="JetBrains Mono, monospace" font-size="8">✓ changes ready</text>
+
+      <!-- Popup -->
+      <rect x="230" y="42" width="186" height="94" rx="7" fill="#131a30" fill-opacity="0.9" stroke="#1f2842"/>
+      <text x="242" y="60" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700">AI usage</text>
+      <rect x="242" y="70" width="162" height="5" rx="2.5" fill="#1e2744"/><rect x="242" y="70" width="76" height="5" rx="2.5" fill="#9b82f3"/>
+      <rect x="242" y="81" width="162" height="4" rx="2" fill="#1e2744"/><rect x="242" y="81" width="52" height="4" rx="2" fill="#67b8f5"/>
+      <line x1="242" y1="96" x2="404" y2="96" stroke="#1f2842"/>
+      <text x="242" y="112" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="9">Updates ready</text>
+      <text x="242" y="125" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="8">77 packages · Gentoo</text>
+
+      <text x="14" y="148" fill="#6b7594" font-family="JetBrains Mono, monospace" font-size="8">Live preview · palette, opacity and shape</text>
+    </g>
+
+    <!-- Group 3: Contrast -->
+    <g transform="translate(148, 550)">
+      <rect width="428" height="142" rx="9" fill="#101628" fill-opacity="0.72" stroke="#1f2842"/>
+      <path d="M0,12 L0,0 L12,0 M416,142 L428,142 L428,130" fill="none" stroke="#9b82f3" stroke-width="2"/>
+      <text x="14" y="22" fill="#9b82f3" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.2">CONTRAST</text>
+      <line x1="86" y1="18" x2="302" y2="18" stroke="#1f2842"/>
+      <rect x="310" y="8" width="104" height="21" rx="5" fill="#0c1120" stroke="#263050"/>
+      <text x="362" y="22" text-anchor="middle" fill="#9ea8c7" font-family="JetBrains Mono, monospace" font-size="9">Fix low contrast</text>
+
+      <g transform="translate(14, 40)">
+        <rect x="0" y="0" width="24" height="17" rx="3" fill="#0f1526"/><text x="12" y="12" text-anchor="middle" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="8">Aa</text>
+        <text x="34" y="12" fill="#9ea8c7" font-family="JetBrains Mono, monospace" font-size="10">Text on background</text>
+        <text x="348" y="12" text-anchor="end" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">14.6:1</text>
+        <text x="398" y="12" text-anchor="end" fill="#63d19a" font-family="JetBrains Mono, monospace" font-size="10">AAA</text>
+
+        <rect x="0" y="24" width="24" height="17" rx="3" fill="#0f1526"/><text x="12" y="36" text-anchor="middle" fill="#9ea8c7" font-family="JetBrains Mono, monospace" font-size="8">Aa</text>
+        <text x="34" y="36" fill="#9ea8c7" font-family="JetBrains Mono, monospace" font-size="10">Hints on background</text>
+        <text x="348" y="36" text-anchor="end" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">7.4:1</text>
+        <text x="398" y="36" text-anchor="end" fill="#63d19a" font-family="JetBrains Mono, monospace" font-size="10">AAA</text>
+
+        <rect x="0" y="48" width="24" height="17" rx="3" fill="#9b82f3"/><text x="12" y="60" text-anchor="middle" fill="#080c16" font-family="JetBrains Mono, monospace" font-size="8">Aa</text>
+        <text x="34" y="60" fill="#9ea8c7" font-family="JetBrains Mono, monospace" font-size="10">Text on accent buttons</text>
+        <text x="348" y="60" text-anchor="end" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">6.8:1</text>
+        <text x="398" y="60" text-anchor="end" fill="#63d19a" font-family="JetBrains Mono, monospace" font-size="10">AA</text>
+
+        <rect x="0" y="72" width="24" height="17" rx="3" fill="#171f38"/><text x="12" y="84" text-anchor="middle" fill="#9b82f3" font-family="JetBrains Mono, monospace" font-size="8">Aa</text>
+        <text x="34" y="84" fill="#9ea8c7" font-family="JetBrains Mono, monospace" font-size="10">Focus on cards</text>
+        <text x="348" y="84" text-anchor="end" fill="#e6eaf5" font-family="JetBrains Mono, monospace" font-size="10">5.6:1</text>
+        <text x="398" y="84" text-anchor="end" fill="#63d19a" font-family="JetBrains Mono, monospace" font-size="10">AA</text>
+      </g>
+    </g>
+
+    <!-- Bottom status bar -->
+    <rect x="0" y="708" width="594" height="36" rx="10" fill="#090d18"/>
+    <rect x="0" y="708" width="594" height="10" fill="#090d18"/>
+    <line x1="0" y1="708" x2="594" y2="708" stroke="#1a2138"/>
+    <circle cx="148" cy="726" r="3" fill="#4ade80"/>
+    <text x="158" y="730" fill="#8b95b5" font-family="JetBrains Mono, monospace" font-size="10">Changes saved</text>
+    <rect x="444" y="715" width="56" height="22" rx="5" fill="#0d1221" stroke="#263050"/>
+    <text x="472" y="730" text-anchor="middle" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="9">Undo</text>
+    <rect x="508" y="715" width="70" height="22" rx="5" fill="#0d1221" stroke="#263050"/>
+    <text x="543" y="730" text-anchor="middle" fill="#c7cee2" font-family="JetBrains Mono, monospace" font-size="9">Redo</text>
+  </g>
+</svg>

@@ -18,15 +18,17 @@ PanelWindow {
     implicitWidth: card.implicitWidth
     implicitHeight: card.implicitHeight
 
-    Rectangle {
+    ArchiveFrame {
         id: card
         anchors.fill: parent
         implicitWidth: col.implicitWidth + 56
         implicitHeight: col.implicitHeight + 56
-        radius: 24
-        color: Theme.glassStrong
-        border.width: 1
-        border.color: Theme.alpha(Theme.cyan, 0.35)
+        ocean: true
+        shaft: true
+        corners: true
+        cornerLength: 12
+        radius: Theme.archiveGroupRadius
+        border.color: Theme.archiveGlowEdge
 
         ColumnLayout {
             id: col

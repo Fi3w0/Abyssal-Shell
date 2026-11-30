@@ -56,11 +56,14 @@ PanelWindow {
                     implicitHeight: 138
                     opacity: modelData.ready ? 1 : 0.45
 
-                    Rectangle {
+                    ArchiveFrame {
                         anchors.fill: parent
-                        radius: Theme.popupRadius
-                        color: Theme.glassStrong
-                        border.width: 1
+                        ocean: true
+                        shaft: btn.hov
+                        corners: btn.hov && btn.modelData.ready
+                        cornerLength: 10
+                        cornerColor: btn.modelData.color
+                        radius: Theme.archiveGroupRadius
                         border.color: btn.hov && btn.modelData.ready ? btn.modelData.color : Theme.hairline
                         y: btn.hov && btn.modelData.ready ? -6 : 0
                         Behavior on y { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -68,39 +71,41 @@ PanelWindow {
 
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: 24
-                            width: 58
-                            height: 58
-                            radius: 18
-                            color: Theme.alpha(Theme.crust, 0.4)
+                            y: 26
+                            width: 54
+                            height: 54
+                            radius: Theme.archiveRadius
+                            color: Theme.alpha(btn.modelData.color, btn.hov ? 0.16 : 0.08)
+                            border.width: 1
+                            border.color: Theme.alpha(btn.modelData.color, btn.hov ? 0.5 : 0.22)
                             Icon {
                                 anchors.centerIn: parent
                                 name: btn.modelData.icon
-                                size: 26
+                                size: 24
                                 color: btn.modelData.color
                             }
                         }
 
                         Text {
-                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 20 }
+                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
                             text: btn.modelData.ready ? btn.modelData.label : btn.modelData.label + " · soon"
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 13; bold: true }
+                            font { family: Theme.monoFont; pixelSize: 12; bold: true }
                         }
 
                         Rectangle {
                             anchors { top: parent.top; right: parent.right; margins: 10 }
                             width: 20
                             height: 18
-                            radius: 6
-                            color: Theme.surface0
+                            radius: 5
+                            color: Theme.archiveDeep
                             border.width: 1
-                            border.color: Theme.alpha(Theme.text, 0.07)
+                            border.color: Theme.hairline
                             Text {
                                 anchors.centerIn: parent
                                 text: btn.modelData.key
                                 color: Theme.subtext
-                                font { family: Theme.font; pixelSize: 10 }
+                                font { family: Theme.monoFont; pixelSize: 10; bold: true }
                             }
                         }
                     }

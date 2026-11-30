@@ -18,9 +18,19 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: 44
-    radius: 10
-    color: area.containsMouse ? Theme.alpha(Theme.text, 0.04) : "transparent"
+    radius: Theme.archiveRadius
+    color: root.active ? Theme.alpha(root.activeColor, 0.08) : area.containsMouse ? Theme.hover : "transparent"
+    border.width: root.active ? 1 : 0
+    border.color: Theme.alpha(root.activeColor, 0.28)
     Behavior on color { ColorAnimation { duration: Theme.anim } }
+
+    Rectangle {
+        visible: root.active
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 7; bottomMargin: 7 }
+        width: 2
+        radius: 1
+        color: root.activeColor
+    }
 
     // Below the row's content, so buttons placed on the right get their
     // own clicks.
@@ -35,30 +45,36 @@ Rectangle {
 
     RowLayout {
         anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-        spacing: 11
+        spacing: 10
 
-        Icon {
-            name: root.icon
-            size: 15
-            stroke: 1.7
-            color: root.active ? root.activeColor : Theme.subtext
+        Item {
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            Layout.alignment: Qt.AlignVCenter
+            Icon {
+                anchors.centerIn: parent
+                name: root.icon
+                size: 15
+                stroke: 1.7
+                color: root.active ? root.activeColor : Theme.subtext
+            }
         }
         ColumnLayout {
-            spacing: 0
+            spacing: 1
             Layout.fillWidth: true
             Text {
                 text: root.title
                 color: Theme.text
                 elide: Text.ElideRight
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.monoFont; pixelSize: 11; bold: root.active }
                 Layout.fillWidth: true
             }
             Text {
                 visible: root.detail !== ""
                 text: root.detail
-                color: root.active ? Theme.alpha(root.activeColor, 0.8) : Theme.overlay
+                color: root.active ? Theme.alpha(root.activeColor, 0.85) : Theme.overlay
                 elide: Text.ElideRight
-                font { family: Theme.font; pixelSize: 10 }
+                font { family: Theme.monoFont; pixelSize: 10 }
                 Layout.fillWidth: true
             }
         }

@@ -135,10 +135,10 @@ PanelWindow {
                         y: (card.boxH - height) / 2
                         width: card.shotW
                         height: card.shotH
-                        radius: Theme.controlRadius
-                        color: Theme.alpha(Theme.base, 0.9)
+                        radius: Theme.archiveGroupRadius
+                        color: Theme.alpha(Theme.base, 0.92)
                         border.width: card.current ? 2 : 1
-                        border.color: card.current ? Theme.accent : Theme.hairline
+                        border.color: card.current ? Theme.accent : Theme.archiveGlowEdge
                         scale: card.current ? 1.04 : 1
                         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 

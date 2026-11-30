@@ -1,0 +1,342 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="780" viewBox="0 0 1260 780">
+  <defs>
+    <!-- Deep Hadal Water Column -->
+    <linearGradient id="hadalBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14182e"/>
+      <stop offset="32%" stop-color="#0b0e1c"/>
+      <stop offset="100%" stop-color="#05060d"/>
+    </linearGradient>
+    <!-- Soft top water-surface meniscus light -->
+    <linearGradient id="meniscus" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7fd6e6" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#b996ff" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#7fd6e6" stop-opacity="0.75"/>
+      <stop offset="80%" stop-color="#b996ff" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#7fd6e6" stop-opacity="0"/>
+    </linearGradient>
+    <!-- Subtle volumetric light shaft from surface -->
+    <linearGradient id="volShaft" x1="0.3" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#7fd6e6" stop-opacity="0.11"/>
+      <stop offset="45%" stop-color="#b996ff" stop-opacity="0.035"/>
+      <stop offset="100%" stop-color="#05060d" stop-opacity="0"/>
+    </linearGradient>
+    <!-- Bioluminescent radial core glows -->
+    <radialGradient id="bioViolet" cx="22%" cy="50%" r="72%">
+      <stop offset="0%" stop-color="#b996ff" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#b996ff" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#b996ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bioCyan" cx="22%" cy="50%" r="72%">
+      <stop offset="0%" stop-color="#7fd6e6" stop-opacity="0.32"/>
+      <stop offset="45%" stop-color="#7fd6e6" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#7fd6e6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bioTip" cx="100%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#e9ffff" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#7fd6e6" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#b996ff" stop-opacity="0.15"/>
+    </radialGradient>
+    <linearGradient id="tideFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b996ff" stop-opacity="0.28"/>
+      <stop offset="75%" stop-color="#b996ff" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#7fd6e6" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="tideCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7fd6e6" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#7fd6e6" stop-opacity="0.95"/>
+    </linearGradient>
+    <!-- Vision 2: Bathysphere Trench -->
+    <linearGradient id="trenchBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111424"/>
+      <stop offset="100%" stop-color="#06070f"/>
+    </linearGradient>
+    <linearGradient id="sunkenWell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#04050b"/>
+      <stop offset="100%" stop-color="#0b0d19"/>
+    </linearGradient>
+    <radialGradient id="sonarPulse" cx="50%" cy="0%" r="85%">
+      <stop offset="0%" stop-color="#7fd6e6" stop-opacity="0.14"/>
+      <stop offset="55%" stop-color="#b996ff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#06070f" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="clipV1"><rect width="556" height="444" rx="16"/></clipPath>
+    <clipPath id="clipV2"><rect width="556" height="444" rx="12"/></clipPath>
+  </defs>
+
+  <!-- Deep ocean backdrop -->
+  <rect width="1260" height="780" fill="#03040a"/>
+  <text x="32" y="38" fill="#e7ebfa" font-family="Inter, sans-serif" font-size="18" font-weight="700">Two true Abyssal identities (100% theme-token driven)</text>
+  <text x="32" y="58" fill="#7d84a6" font-family="Inter, sans-serif" font-size="12">No sci-fi corner brackets or generic SaaS cards. Built from deep water, bioluminescence, pressure, and depth.</text>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       VISION 1: HADAL BIOLUMINESCENCE
+       Pitch-dark water column, caustic surface meniscus, subtle bathymetric
+       contour curves, bioluminescent radial core glow only on active items,
+       wave/meniscus glowing-tip meters, gentle marine snow motes.
+       ══════════════════════════════════════════════════════════════════ -->
+  <g transform="translate(28, 78)">
+    <rect width="592" height="676" rx="18" fill="#070914" stroke="#181d33"/>
+    <text x="20" y="30" fill="#e7ebfa" font-family="Inter, sans-serif" font-size="15" font-weight="700">1. Hadal Bioluminescence</text>
+    <text x="20" y="48" fill="#7d84a6" font-family="Inter, sans-serif" font-size="11">Surface-tension meniscus · bathymetric contours · organic inner glow</text>
+
+    <!-- Live Top Bar (dark trench water + luminous active workspace ember) -->
+    <g transform="translate(18, 66)">
+      <rect width="556" height="36" rx="12" fill="url(#hadalBg)"/>
+      <line x1="24" y1="0.8" x2="532" y2="0.8" stroke="url(#meniscus)" stroke-width="1.3"/>
+      <!-- Glowing active workspace wave -->
+      <ellipse cx="32" cy="18" rx="22" ry="11" fill="#b996ff" fill-opacity="0.22"/>
+      <rect x="16" y="15" width="24" height="6" rx="3" fill="url(#tideFill)"/>
+      <circle cx="52" cy="18" r="2.5" fill="#464d6e"/>
+      <circle cx="64" cy="18" r="2.5" fill="#464d6e"/>
+      <circle cx="76" cy="18" r="2.5" fill="#464d6e"/>
+      <text x="278" y="22" text-anchor="middle" fill="#eef1fc" font-family="Inter, sans-serif" font-size="13" font-weight="600" letter-spacing="0.6">18:42</text>
+      <!-- Subtle bioluminescent right metrics -->
+      <circle cx="432" cy="18" r="3" fill="#7fd6e6"/>
+      <text x="441" y="22" fill="#b5bede" font-family="JetBrains Mono, monospace" font-size="11">77</text>
+      <rect x="468" y="15" width="26" height="3" rx="1.5" fill="#1b2038"/>
+      <rect x="468" y="15" width="12" height="3" rx="1.5" fill="url(#tideFill)"/>
+      <rect x="468" y="20" width="26" height="2" rx="1" fill="#1b2038"/>
+      <rect x="468" y="20" width="10" height="2" rx="1" fill="#7fd6e6"/>
+      <text x="540" y="22" text-anchor="end" fill="#8e97ba" font-family="Inter, sans-serif" font-size="11">Wi-Fi</text>
+    </g>
+
+    <!-- Main Popup (Quick Settings + AI Usage in Hadal Bioluminescence) -->
+    <g transform="translate(18, 118)">
+      <g clip-path="url(#clipV1)">
+        <rect width="556" height="444" rx="16" fill="url(#hadalBg)"/>
+        <!-- Soft volumetric shaft descending from the water surface -->
+        <polygon points="120,0 320,0 440,444 200,444" fill="url(#volShaft)"/>
+        <!-- Faint bathymetric ocean-trench contour curves (5% opacity!) -->
+        <path d="M-20,310 C110,275 180,350 320,315 C430,288 490,335 580,295" fill="none" stroke="#7fd6e6" stroke-opacity="0.07" stroke-width="1.2"/>
+        <path d="M-20,342 C100,312 195,382 335,346 C445,318 505,368 580,330" fill="none" stroke="#b996ff" stroke-opacity="0.06" stroke-width="1.2"/>
+        <path d="M-20,378 C120,350 215,412 355,382 C465,358 515,400 580,372" fill="none" stroke="#7fd6e6" stroke-opacity="0.05" stroke-width="1.2"/>
+        <!-- Subtle drifting marine snow motes -->
+        <circle cx="72" cy="88" r="1.3" fill="#e7ebfa" fill-opacity="0.30"/>
+        <circle cx="484" cy="64" r="1.6" fill="#7fd6e6" fill-opacity="0.45"/>
+        <circle cx="390" cy="176" r="1.1" fill="#e7ebfa" fill-opacity="0.22"/>
+        <circle cx="148" cy="242" r="1.4" fill="#b996ff" fill-opacity="0.38"/>
+        <circle cx="512" cy="318" r="1.2" fill="#7fd6e6" fill-opacity="0.28"/>
+        <circle cx="290" cy="402" r="1.1" fill="#e7ebfa" fill-opacity="0.20"/>
+      </g>
+      <!-- Outer soft dark veil + glowing water-surface meniscus along top ONLY -->
+      <rect width="556" height="444" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+      <line x1="36" y1="0.8" x2="520" y2="0.8" stroke="url(#meniscus)" stroke-width="1.6"/>
+
+      <!-- Header -->
+      <circle cx="34" cy="36" r="15" fill="#171b30" stroke="#7fd6e6" stroke-opacity="0.35"/>
+      <path d="M26,35 C29,32 32,32 34,35 C36,38 39,38 42,35" fill="none" stroke="#7fd6e6" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M26,40 C29,37 32,37 34,40 C36,43 39,43 42,40" fill="none" stroke="#b996ff" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="60" y="34" fill="#eef1fc" font-family="Inter, sans-serif" font-size="14" font-weight="700">fiw</text>
+      <text x="60" y="49" fill="#6f779c" font-family="Inter, sans-serif" font-size="11">up 4h 12m · TideWM</text>
+      <text x="536" y="40" text-anchor="end" fill="#8e97ba" font-family="Inter, sans-serif" font-size="12">Settings     Power</text>
+
+      <!-- Organic tiles: inactive sink into dark water, active bioluminesce from core! -->
+      <g transform="translate(18, 68)">
+        <!-- Active Wi-Fi (bioluminescent violet core) -->
+        <rect x="0" y="0" width="254" height="64" rx="13" fill="#0d1020"/>
+        <rect x="0" y="0" width="254" height="64" rx="13" fill="url(#bioViolet)"/>
+        <rect x="0" y="0" width="254" height="64" rx="13" fill="none" stroke="#b996ff" stroke-opacity="0.28"/>
+        <circle cx="28" cy="32" r="10" fill="#b996ff" fill-opacity="0.22"/>
+        <circle cx="28" cy="32" r="4" fill="#d9c6ff"/>
+        <text x="50" y="29" fill="#f2f4ff" font-family="Inter, sans-serif" font-size="13" font-weight="600">Wi-Fi</text>
+        <text x="50" y="46" fill="#bca8f0" font-family="Inter, sans-serif" font-size="11">HomeFiber_5G</text>
+
+        <!-- Inactive Bluetooth (sinks quietly into dark water) -->
+        <rect x="266" y="0" width="254" height="64" rx="13" fill="#0a0c18" fill-opacity="0.85"/>
+        <rect x="266" y="0" width="254" height="64" rx="13" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+        <circle cx="294" cy="32" r="4" fill="#424869"/>
+        <text x="316" y="29" fill="#9ca4c4" font-family="Inter, sans-serif" font-size="13" font-weight="500">Bluetooth</text>
+        <text x="316" y="46" fill="#5b6285" font-family="Inter, sans-serif" font-size="11">Off</text>
+
+        <!-- Active Updates (bioluminescent cyan core) -->
+        <rect x="0" y="74" width="254" height="64" rx="13" fill="#0b1120"/>
+        <rect x="0" y="74" width="254" height="64" rx="13" fill="url(#bioCyan)"/>
+        <rect x="0" y="74" width="254" height="64" rx="13" fill="none" stroke="#7fd6e6" stroke-opacity="0.28"/>
+        <circle cx="28" cy="106" r="10" fill="#7fd6e6" fill-opacity="0.22"/>
+        <circle cx="28" cy="106" r="4" fill="#c7f5ff"/>
+        <text x="50" y="103" fill="#f2f4ff" font-family="Inter, sans-serif" font-size="13" font-weight="600">Updates</text>
+        <text x="50" y="120" fill="#89dce9" font-family="Inter, sans-serif" font-size="11">77 packages ready</text>
+
+        <!-- Inactive Focus -->
+        <rect x="266" y="74" width="254" height="64" rx="13" fill="#0a0c18" fill-opacity="0.85"/>
+        <rect x="266" y="74" width="254" height="64" rx="13" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+        <circle cx="294" cy="106" r="4" fill="#424869"/>
+        <text x="316" y="103" fill="#9ca4c4" font-family="Inter, sans-serif" font-size="13" font-weight="500">Do not disturb</text>
+        <text x="316" y="120" fill="#5b6285" font-family="Inter, sans-serif" font-size="11">Off</text>
+      </g>
+
+      <!-- Tide-meniscus Volume channel (bioluminescent leading tip) -->
+      <g transform="translate(18, 224)">
+        <text x="4" y="14" fill="#8e97ba" font-family="Inter, sans-serif" font-size="11">Headphones</text>
+        <text x="516" y="14" text-anchor="end" fill="#e7ebfa" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">72%</text>
+        <rect x="0" y="24" width="520" height="8" rx="4" fill="#090b15"/>
+        <rect x="0" y="24" width="374" height="8" rx="4" fill="url(#tideFill)"/>
+        <!-- Glowing bioluminescent meniscus tip -->
+        <circle cx="372" cy="28" r="7" fill="#7fd6e6" fill-opacity="0.35"/>
+        <circle cx="372" cy="28" r="3.5" fill="#eefcff"/>
+      </g>
+
+      <!-- Bioluminescent AI Usage card (rising tide fill + glowing tip) -->
+      <g transform="translate(18, 280)">
+        <rect width="520" height="142" rx="14" fill="#090c17" fill-opacity="0.88" stroke="#ffffff" stroke-opacity="0.05"/>
+        <line x1="24" y1="0.6" x2="260" y2="0.6" stroke="url(#meniscus)" stroke-width="1"/>
+        <text x="16" y="28" fill="#f2f4ff" font-family="Inter, sans-serif" font-size="13" font-weight="700">Claude Code</text>
+        <text x="108" y="28" fill="#6f779c" font-family="Inter, sans-serif" font-size="11">Opus 5.5</text>
+        <text x="504" y="28" text-anchor="end" fill="#7fd6e6" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">$28.02 · 7d</text>
+
+        <!-- 5h luminous tide bar -->
+        <text x="16" y="58" fill="#b5bede" font-family="Inter, sans-serif" font-size="11">5-hour tide</text>
+        <text x="504" y="58" text-anchor="end" fill="#eef1fc" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">34% · resets 1h 12m</text>
+        <rect x="16" y="68" width="488" height="7" rx="3.5" fill="#0f1326"/>
+        <rect x="16" y="68" width="166" height="7" rx="3.5" fill="url(#tideFill)"/>
+        <circle cx="180" cy="71.5" r="5" fill="#7fd6e6" fill-opacity="0.4"/>
+        <circle cx="180" cy="71.5" r="2.5" fill="#ffffff"/>
+
+        <!-- Weekly luminous tide bar -->
+        <text x="16" y="102" fill="#8e97ba" font-family="Inter, sans-serif" font-size="11">Weekly depth</text>
+        <text x="504" y="102" text-anchor="end" fill="#7fd6e6" font-family="JetBrains Mono, monospace" font-size="11">5% · resets 6d 15h</text>
+        <rect x="16" y="112" width="488" height="5" rx="2.5" fill="#0f1326"/>
+        <rect x="16" y="112" width="32" height="5" rx="2.5" fill="url(#tideCyan)"/>
+      </g>
+    </g>
+
+    <!-- Toast 1 -->
+    <g transform="translate(18, 578)">
+      <rect width="556" height="76" rx="14" fill="url(#hadalBg)"/>
+      <rect width="556" height="76" rx="14" fill="url(#bioCyan)" fill-opacity="0.6"/>
+      <rect width="556" height="76" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+      <line x1="28" y1="0.8" x2="320" y2="0.8" stroke="url(#meniscus)" stroke-width="1.3"/>
+      <circle cx="36" cy="38" r="14" fill="#7fd6e6" fill-opacity="0.16"/>
+      <circle cx="36" cy="38" r="5" fill="#c7f5ff"/>
+      <text x="64" y="34" fill="#eef1fc" font-family="Inter, sans-serif" font-size="13" font-weight="600">Gentoo sync complete</text>
+      <text x="536" y="34" text-anchor="end" fill="#6f779c" font-family="Inter, sans-serif" font-size="11">now</text>
+      <text x="64" y="53" fill="#9ca4c4" font-family="Inter, sans-serif" font-size="11">77 packages surfaced from Portage · click to view</text>
+    </g>
+  </g>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       VISION 2: BATHYSPHERE TRENCH (Deep-Sea Pressure Viewport)
+       Sunken pressure-hull glass, quiet left depth-gauge ruler ticks,
+       subtle sonar echo arcs, deep sunken instrument wells.
+       ══════════════════════════════════════════════════════════════════ -->
+  <g transform="translate(640, 78)">
+    <rect width="592" height="676" rx="14" fill="#070812" stroke="#181c30"/>
+    <text x="20" y="30" fill="#e7ebfa" font-family="Inter, sans-serif" font-size="15" font-weight="700">2. Bathysphere Viewport</text>
+    <text x="20" y="48" fill="#7d84a6" font-family="Inter, sans-serif" font-size="11">Pressure-hull bevels · depth-gauge ticks · sonar arcs · sunken wells</text>
+
+    <!-- Live Top Bar (hull viewport bar) -->
+    <g transform="translate(18, 66)">
+      <rect width="556" height="36" rx="9" fill="url(#trenchBg)" stroke="#232944"/>
+      <line x1="10" y1="1" x2="546" y2="1" stroke="#7fd6e6" stroke-opacity="0.22"/>
+      <!-- Recessed depth-gauge workspaces -->
+      <rect x="8" y="7" width="88" height="22" rx="6" fill="url(#sunkenWell)" stroke="#1b2038"/>
+      <rect x="14" y="15" width="22" height="6" rx="3" fill="#7fd6e6"/>
+      <circle cx="46" cy="18" r="2.5" fill="#3b4263"/>
+      <circle cx="58" cy="18" r="2.5" fill="#3b4263"/>
+      <circle cx="70" cy="18" r="2.5" fill="#3b4263"/>
+      <text x="278" y="22" text-anchor="middle" fill="#eef1fc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">18:42</text>
+      <rect x="434" y="7" width="114" height="22" rx="6" fill="url(#sunkenWell)" stroke="#1b2038"/>
+      <text x="491" y="22" text-anchor="middle" fill="#b5bede" font-family="JetBrains Mono, monospace" font-size="10">77 upd · 34%</text>
+    </g>
+
+    <!-- Main Popup (Bathysphere Viewport) -->
+    <g transform="translate(18, 118)">
+      <g clip-path="url(#clipV2)">
+        <rect width="556" height="444" rx="12" fill="url(#trenchBg)"/>
+        <rect width="556" height="444" fill="url(#sonarPulse)"/>
+        <!-- Faint sonar / bathymetric echo arcs radiating from top center -->
+        <circle cx="278" cy="-40" r="150" fill="none" stroke="#7fd6e6" stroke-opacity="0.06" stroke-width="1"/>
+        <circle cx="278" cy="-40" r="260" fill="none" stroke="#b996ff" stroke-opacity="0.05" stroke-width="1"/>
+        <circle cx="278" cy="-40" r="370" fill="none" stroke="#7fd6e6" stroke-opacity="0.04" stroke-width="1"/>
+        <!-- Quiet diving depth-gauge ruler ticks along the left hull margin -->
+        <g stroke="#7fd6e6" stroke-opacity="0.22" stroke-width="1">
+          <line x1="0" y1="36" x2="8" y2="36"/><line x1="0" y1="54" x2="4" y2="54"/><line x1="0" y1="72" x2="4" y2="72"/>
+          <line x1="0" y1="90" x2="8" y2="90"/><line x1="0" y1="108" x2="4" y2="108"/><line x1="0" y1="126" x2="4" y2="126"/>
+          <line x1="0" y1="144" x2="8" y2="144"/><line x1="0" y1="162" x2="4" y2="162"/><line x1="0" y1="180" x2="4" y2="180"/>
+          <line x1="0" y1="198" x2="8" y2="198"/><line x1="0" y1="216" x2="4" y2="216"/><line x1="0" y1="234" x2="4" y2="234"/>
+          <line x1="0" y1="252" x2="8" y2="252"/><line x1="0" y1="270" x2="4" y2="270"/><line x1="0" y1="288" x2="4" y2="288"/>
+          <line x1="0" y1="306" x2="8" y2="306"/><line x1="0" y1="324" x2="4" y2="324"/><line x1="0" y1="342" x2="4" y2="342"/>
+          <line x1="0" y1="360" x2="8" y2="360"/><line x1="0" y1="378" x2="4" y2="378"/><line x1="0" y1="396" x2="4" y2="396"/>
+        </g>
+      </g>
+      <rect width="556" height="444" rx="12" fill="none" stroke="#252c47" stroke-width="1.2"/>
+      <line x1="16" y1="1" x2="540" y2="1" stroke="#7fd6e6" stroke-opacity="0.30"/>
+
+      <!-- Recessed viewport header -->
+      <rect x="20" y="16" width="516" height="44" rx="8" fill="url(#sunkenWell)" stroke="#1d233b"/>
+      <circle cx="40" cy="38" r="4.5" fill="#7fd6e6"/>
+      <text x="56" y="42" fill="#eef1fc" font-family="Inter, sans-serif" font-size="14" font-weight="700">fiw</text>
+      <text x="86" y="42" fill="#6f779c" font-family="JetBrains Mono, monospace" font-size="11">4h 12m · TideWM</text>
+      <rect x="444" y="25" width="40" height="26" rx="5" fill="#15192c" stroke="#283050"/>
+      <text x="464" y="42" text-anchor="middle" fill="#b5bede" font-family="Inter, sans-serif" font-size="11">⚙</text>
+      <rect x="490" y="25" width="38" height="26" rx="5" fill="#231420" stroke="#59293e"/>
+      <text x="509" y="42" text-anchor="middle" fill="#ff7a95" font-family="Inter, sans-serif" font-size="11">⏻</text>
+
+      <!-- Pressure switches with luminous top seam -->
+      <g transform="translate(20, 74)">
+        <rect x="0" y="0" width="252" height="62" rx="8" fill="#14182b" stroke="#b996ff" stroke-opacity="0.55"/>
+        <line x1="12" y1="1" x2="240" y2="1" stroke="#b996ff" stroke-opacity="0.7"/>
+        <circle cx="20" cy="22" r="4" fill="#b996ff"/>
+        <text x="34" y="26" fill="#eef1fc" font-family="Inter, sans-serif" font-size="13" font-weight="600">Wi-Fi</text>
+        <text x="20" y="46" fill="#a89bd4" font-family="Inter, sans-serif" font-size="11">HomeFiber_5G</text>
+
+        <rect x="264" y="0" width="252" height="62" rx="8" fill="#0d101d" stroke="#1e243d"/>
+        <circle cx="284" cy="22" r="4" fill="#323854"/>
+        <text x="298" y="26" fill="#9ca4c4" font-family="Inter, sans-serif" font-size="13" font-weight="500">Bluetooth</text>
+        <text x="284" y="46" fill="#5b6285" font-family="Inter, sans-serif" font-size="11">Standby</text>
+
+        <rect x="0" y="72" width="252" height="62" rx="8" fill="#101929" stroke="#7fd6e6" stroke-opacity="0.5"/>
+        <line x1="12" y1="73" x2="240" y2="73" stroke="#7fd6e6" stroke-opacity="0.65"/>
+        <circle cx="20" cy="94" r="4" fill="#7fd6e6"/>
+        <text x="34" y="98" fill="#eef1fc" font-family="Inter, sans-serif" font-size="13" font-weight="600">Updates</text>
+        <text x="20" y="118" fill="#7fd6e6" font-family="JetBrains Mono, monospace" font-size="11">77 pending</text>
+
+        <rect x="264" y="72" width="252" height="62" rx="8" fill="#0d101d" stroke="#1e243d"/>
+        <circle cx="284" cy="94" r="4" fill="#323854"/>
+        <text x="298" y="98" fill="#9ca4c4" font-family="Inter, sans-serif" font-size="13" font-weight="500">Do not disturb</text>
+        <text x="284" y="118" fill="#5b6285" font-family="Inter, sans-serif" font-size="11">Off</text>
+      </g>
+
+      <!-- Sunken depth-gauge Volume channel -->
+      <rect x="20" y="222" width="516" height="46" rx="8" fill="url(#sunkenWell)" stroke="#1d233b"/>
+      <text x="34" y="241" fill="#8e97ba" font-family="Inter, sans-serif" font-size="11">Headphones</text>
+      <text x="522" y="241" text-anchor="end" fill="#eef1fc" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">72%</text>
+      <rect x="34" y="250" width="488" height="6" rx="3" fill="#131729"/>
+      <rect x="34" y="250" width="352" height="6" rx="3" fill="url(#tideFill)"/>
+
+      <!-- Sunken Sonar AI Quota Chamber -->
+      <rect x="20" y="280" width="516" height="142" rx="8" fill="url(#sunkenWell)" stroke="#1d233b"/>
+      <text x="34" y="304" fill="#eef1fc" font-family="Inter, sans-serif" font-size="13" font-weight="700">Claude Code</text>
+      <text x="522" y="304" text-anchor="end" fill="#7fd6e6" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">$28.02 · 7d</text>
+
+      <!-- Calibrated depth bar with tick marks -->
+      <text x="34" y="334" fill="#b5bede" font-family="Inter, sans-serif" font-size="11">5-hour pressure</text>
+      <text x="522" y="334" text-anchor="end" fill="#eef1fc" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">34% · 1h 12m</text>
+      <rect x="34" y="344" width="488" height="10" rx="3" fill="#121628"/>
+      <rect x="34" y="344" width="166" height="10" rx="3" fill="url(#tideFill)"/>
+      <!-- Calibration ticks -->
+      <line x1="156" y1="344" x2="156" y2="354" stroke="#06070f" stroke-width="1.5"/>
+      <line x1="278" y1="344" x2="278" y2="354" stroke="#06070f" stroke-width="1.5"/>
+      <line x1="400" y1="344" x2="400" y2="354" stroke="#06070f" stroke-width="1.5"/>
+
+      <text x="34" y="382" fill="#8e97ba" font-family="Inter, sans-serif" font-size="11">Weekly capacity</text>
+      <text x="522" y="382" text-anchor="end" fill="#7fd6e6" font-family="JetBrains Mono, monospace" font-size="11">5% · 6d 15h</text>
+      <rect x="34" y="392" width="488" height="6" rx="2" fill="#121628"/>
+      <rect x="34" y="392" width="32" height="6" rx="2" fill="#7fd6e6"/>
+    </g>
+
+    <!-- Toast 2 -->
+    <g transform="translate(18, 578)">
+      <rect width="556" height="76" rx="10" fill="url(#trenchBg)" stroke="#252c47"/>
+      <line x1="12" y1="1" x2="544" y2="1" stroke="#7fd6e6" stroke-opacity="0.45"/>
+      <g stroke="#7fd6e6" stroke-opacity="0.3" stroke-width="1">
+        <line x1="0" y1="20" x2="6" y2="20"/><line x1="0" y1="38" x2="9" y2="38"/><line x1="0" y1="56" x2="6" y2="56"/>
+      </g>
+      <rect x="20" y="18" width="40" height="40" rx="7" fill="url(#sunkenWell)" stroke="#1d233b"/>
+      <circle cx="40" cy="38" r="5" fill="#7fd6e6"/>
+      <text x="72" y="34" fill="#eef1fc" font-family="Inter, sans-serif" font-size="13" font-weight="600">Gentoo sync complete</text>
+      <text x="536" y="34" text-anchor="end" fill="#6f779c" font-family="JetBrains Mono, monospace" font-size="10">now</text>
+      <text x="72" y="53" fill="#8e97ba" font-family="Inter, sans-serif" font-size="11">77 packages ready in Portage · click to view</text>
+    </g>
+  </g>
+</svg>

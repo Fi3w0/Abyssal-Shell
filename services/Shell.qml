@@ -96,8 +96,7 @@ Singleton {
         if (!p) return
         const index = p.items.length
         PanelLayout.addItem(editTarget.output, editTarget.edge, id)
-        selectWidget(editTarget.output, editTarget.edge, index, id)
-        sidebarOpen = false
+        widgetTarget = { output: editTarget.output, edge: editTarget.edge, index: index, id: id }
     }
 
     function widgetRemoved(output, edge, index) {

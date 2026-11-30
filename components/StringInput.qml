@@ -8,8 +8,8 @@ Rectangle {
     signal committed(string value)
     implicitWidth: 180
     implicitHeight: Theme.controlHeight
-    radius: Theme.controlRadius
-    color: Theme.chip
+    radius: Theme.archiveRadius
+    color: Theme.archiveDeep
     border { width: 1; color: editor.activeFocus ? Theme.accent : Theme.hairline }
     function commit() { if (editor.text !== value) committed(editor.text) }
     Binding { target: editor; property: "text"; value: root.value; when: !editor.activeFocus; restoreMode: Binding.RestoreNone }

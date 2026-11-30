@@ -19,12 +19,14 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.square ? Theme.controlRadius : height / 2
-        color: root.accent ? (area.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
+        radius: Theme.archiveRadius
+        color: root.accent ? (area.containsMouse ? Theme.alpha(Theme.accent, 0.28) : Theme.accentSoft)
              : area.containsMouse ? Theme.alpha(root.danger ? Theme.danger : Theme.text, 0.12)
-             : Theme.alpha(Theme.surface1, 0.8)
-        border.width: root.accent ? 0 : 1
-        border.color: Theme.controlEdge
+             : Theme.archiveDeep
+        border.width: 1
+        border.color: root.accent ? Theme.accent
+             : root.danger ? Theme.alpha(Theme.danger, 0.45)
+             : area.containsMouse ? Theme.archiveGlowEdge : Theme.hairline
         Behavior on color { ColorAnimation { duration: Theme.anim } }
     }
 
@@ -32,18 +34,23 @@ Item {
         id: row
         anchors.centerIn: parent
         spacing: 6
-        Icon {
+        Item {
             visible: root.icon !== ""
-            name: root.icon
-            size: 14
-            color: root.accent ? Theme.crust : root.danger ? Theme.danger : Theme.text
+            Layout.preferredWidth: 15
+            Layout.preferredHeight: 15
             Layout.alignment: Qt.AlignVCenter
+            Icon {
+                anchors.centerIn: parent
+                name: root.icon
+                size: 14
+                color: root.accent ? Theme.accent : root.danger ? Theme.danger : Theme.subtext
+            }
         }
         Text {
             visible: root.text !== ""
             text: root.text
-            color: root.accent ? Theme.crust : root.danger ? Theme.danger : Theme.text
-            font { family: Theme.font; pixelSize: Theme.controlFontSize; bold: root.accent }
+            color: root.accent ? Theme.text : root.danger ? Theme.danger : Theme.text
+            font { family: Theme.monoFont; pixelSize: Theme.controlFontSize; bold: root.accent }
             Layout.alignment: Qt.AlignVCenter
         }
     }

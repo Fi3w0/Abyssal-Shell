@@ -1,0 +1,241 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="580" viewBox="0 0 1140 580">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16305a"/>
+      <stop offset="40%" stop-color="#0c1020"/>
+      <stop offset="100%" stop-color="#080b17"/>
+    </linearGradient>
+    <linearGradient id="oceanCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#152b50" stop-opacity="0.96"/>
+      <stop offset="42%" stop-color="#0c1020" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#080b17" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a98bff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#a98bff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#a98bff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#04060f" flood-opacity="0.65"/>
+    </filter>
+    <style>
+      .mono  { font-family: "JetBrains Mono", "Noto Sans Mono", monospace; }
+      .sec   { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; fill: #a98bff; }
+      .tag   { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; fill: #9aa3c4; }
+      .title { font-family: "JetBrains Mono", monospace; font-size: 12.5px; font-weight: 700; fill: #dde3f6; }
+      .body  { font-family: "JetBrains Mono", monospace; font-size: 11px; fill: #9aa3c4; }
+      .dim   { font-family: "JetBrains Mono", monospace; font-size: 10px; fill: #69749a; }
+    </style>
+  </defs>
+
+  <rect width="1140" height="580" fill="url(#bg)"/>
+  <rect x="520" y="-120" width="120" height="820" fill="url(#shaft)" transform="rotate(14 580 290)"/>
+
+  <!-- Header -->
+  <text x="32" y="34" class="sec" fill="#7fd6e6">ABYSSAL SHELL // NOTIFICATION TOAST REDESIGN</text>
+  <text x="32" y="57" class="mono" font-size="16" font-weight="700" fill="#dde3f6">Pick a Toast Direction (100% Theme-Driven · Zero Hardcoded Colours)</text>
+
+  <!-- =================================================================== -->
+  <!-- OPTION A: DROWNED ARCHIVE SIGNAL CARD (RECOMMENDED)                 -->
+  <!-- =================================================================== -->
+  <g transform="translate(32, 82)">
+    <text x="0" y="16" class="sec">A · DROWNED ARCHIVE (RECOMMENDED)</text>
+    <text x="0" y="32" class="dim">Ocean glass · corner brackets · lit urgency edge · timer bar</text>
+
+    <!-- Toast A1: Normal (Updates) -->
+    <g transform="translate(0, 48)" filter="url(#drop)">
+      <rect width="340" height="122" rx="10" fill="url(#oceanCard)" stroke="#dde3f6" stroke-opacity="0.11"/>
+      <!-- Corner brackets -->
+      <path d="M0 10 V0 H10" fill="none" stroke="#a98bff" stroke-width="2"/>
+      <path d="M340 112 V122 H330" fill="none" stroke="#a98bff" stroke-width="2"/>
+      <!-- Lit left edge -->
+      <rect x="0" y="16" width="2.5" height="90" rx="1" fill="#a98bff"/>
+
+      <!-- Compact top meta row -->
+      <text x="14" y="21" class="tag" fill="#a98bff">UPDATES</text>
+      <text x="294" y="21" text-anchor="end" class="dim">now</text>
+      <!-- Close box (centered X) -->
+      <rect x="308" y="8" width="22" height="20" rx="5" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <path d="M315.5 14.5 L322.5 21.5 M322.5 14.5 L315.5 21.5" stroke="#9aa3c4" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="12" y1="33" x2="328" y2="33" stroke="#dde3f6" stroke-opacity="0.08"/>
+
+      <!-- Icon well (centered package) -->
+      <rect x="14" y="44" width="34" height="34" rx="7" fill="#080b17" fill-opacity="0.72" stroke="#a98bff" stroke-opacity="0.32"/>
+      <g stroke="#a98bff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(22.5, 52.5) scale(0.72)">
+        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+      </g>
+
+      <text x="58" y="57" class="title">77 updates available</text>
+      <text x="58" y="75" class="body">Including gentoo-sources,</text>
+      <text x="58" y="91" class="body">mesa, wayland…</text>
+
+      <!-- Bottom timeout hairline -->
+      <rect x="1" y="119" width="338" height="2" fill="#dde3f6" fill-opacity="0.06"/>
+      <rect x="1" y="119" width="218" height="2" fill="#a98bff"/>
+    </g>
+
+    <!-- Toast A2: Critical + Actions -->
+    <g transform="translate(0, 188)" filter="url(#drop)">
+      <rect width="340" height="156" rx="10" fill="url(#oceanCard)" stroke="#f28fb0" stroke-opacity="0.32"/>
+      <path d="M0 10 V0 H10" fill="none" stroke="#f28fb0" stroke-width="2"/>
+      <path d="M340 146 V156 H330" fill="none" stroke="#f28fb0" stroke-width="2"/>
+      <rect x="0" y="16" width="3" height="124" rx="1" fill="#f28fb0"/>
+
+      <text x="14" y="21" class="tag" fill="#f28fb0">DISCORD · CRITICAL</text>
+      <rect x="252" y="9" width="26" height="16" rx="4" fill="#f28fb0" fill-opacity="0.16" stroke="#f28fb0" stroke-opacity="0.35"/>
+      <text x="265" y="20.5" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#f28fb0">×3</text>
+      <text x="300" y="21" text-anchor="end" class="dim">now</text>
+      <rect x="308" y="8" width="22" height="20" rx="5" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <path d="M315.5 14.5 L322.5 21.5 M322.5 14.5 L315.5 21.5" stroke="#9aa3c4" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="12" y1="33" x2="328" y2="33" stroke="#dde3f6" stroke-opacity="0.08"/>
+
+      <rect x="14" y="44" width="34" height="34" rx="7" fill="#f28fb0" fill-opacity="0.12" stroke="#f28fb0" stroke-opacity="0.35"/>
+      <g stroke="#f28fb0" stroke-width="1.7" fill="none" transform="translate(22.5, 52.5) scale(0.72)">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>
+      </g>
+      <text x="58" y="57" class="title">New message from Alex</text>
+      <text x="58" y="75" class="body">Are we pushing the TideWM</text>
+      <text x="58" y="91" class="body">release tonight?</text>
+
+      <!-- Action buttons (ArchiveActionButton style) -->
+      <rect x="58" y="106" width="84" height="26" rx="6" fill="#a98bff" fill-opacity="0.18" stroke="#a98bff" stroke-opacity="0.4"/>
+      <text x="100" y="123" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#dde3f6">Reply</text>
+      <rect x="150" y="106" width="106" height="26" rx="6" fill="#080b17" fill-opacity="0.75" stroke="#dde3f6" stroke-opacity="0.12"/>
+      <text x="203" y="123" text-anchor="middle" class="body" font-size="10.5">Mark read</text>
+
+      <rect x="1" y="153" width="338" height="2" fill="#dde3f6" fill-opacity="0.06"/>
+      <rect x="1" y="153" width="142" height="2" fill="#f28fb0"/>
+    </g>
+
+    <!-- Toast A3: Screenshot preview -->
+    <g transform="translate(0, 362)" filter="url(#drop)">
+      <rect width="340" height="108" rx="10" fill="url(#oceanCard)" stroke="#dde3f6" stroke-opacity="0.11"/>
+      <path d="M0 10 V0 H10" fill="none" stroke="#7fd6e6" stroke-width="2"/>
+      <path d="M340 98 V108 H330" fill="none" stroke="#7fd6e6" stroke-width="2"/>
+      <rect x="0" y="14" width="2.5" height="80" rx="1" fill="#7fd6e6"/>
+      <text x="14" y="21" class="tag" fill="#7fd6e6">SCREENSHOT</text>
+      <text x="296" y="21" text-anchor="end" class="dim">now</text>
+      <rect x="308" y="8" width="22" height="20" rx="5" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <path d="M315.5 14.5 L322.5 21.5 M322.5 14.5 L315.5 21.5" stroke="#9aa3c4" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="12" y1="32" x2="328" y2="32" stroke="#dde3f6" stroke-opacity="0.08"/>
+      <!-- Thumbnail preview -->
+      <rect x="14" y="42" width="66" height="46" rx="5" fill="#1b2b4e" stroke="#7fd6e6" stroke-opacity="0.3"/>
+      <path d="M22 76 L38 58 L50 68 L62 54 L72 76 Z" fill="#7fd6e6" fill-opacity="0.35"/>
+      <text x="90" y="58" class="title">Saved to Pictures</text>
+      <text x="90" y="76" class="dim">Copied to clipboard · click</text>
+      <rect x="1" y="105" width="338" height="2" fill="#dde3f6" fill-opacity="0.06"/>
+      <rect x="1" y="105" width="270" height="2" fill="#7fd6e6"/>
+    </g>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- OPTION B: SLEEK MINIMAL MONOLITH                                    -->
+  <!-- =================================================================== -->
+  <g transform="translate(400, 82)">
+    <text x="0" y="16" class="sec" fill="#dde3f6">B · MINIMAL MONOLITH</text>
+    <text x="0" y="32" class="dim">No brackets or header rule · ultra-compact lit-edge card</text>
+
+    <!-- Toast B1 -->
+    <g transform="translate(0, 48)" filter="url(#drop)">
+      <rect width="340" height="92" rx="8" fill="#0b0f1e" fill-opacity="0.94" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <rect x="0" y="0" width="3" height="92" rx="1.5" fill="#a98bff"/>
+
+      <rect x="16" y="18" width="32" height="32" rx="7" fill="#a98bff" fill-opacity="0.14"/>
+      <g stroke="#a98bff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(23.5, 25.5) scale(0.72)">
+        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+      </g>
+
+      <text x="58" y="25" class="title">77 updates available</text>
+      <text x="58" y="42" class="body">Including gentoo-sources, mesa…</text>
+      <text x="58" y="64" class="dim">Updates · now</text>
+
+      <!-- Subtle close X -->
+      <path d="M316 16 L323 23 M323 16 L316 23" stroke="#69749a" stroke-width="1.5" stroke-linecap="round"/>
+
+      <rect x="3" y="89" width="336" height="2" fill="#dde3f6" fill-opacity="0.05"/>
+      <rect x="3" y="89" width="220" height="2" fill="#a98bff"/>
+    </g>
+
+    <!-- Toast B2: Critical + Actions -->
+    <g transform="translate(0, 158)" filter="url(#drop)">
+      <rect width="340" height="132" rx="8" fill="#0b0f1e" fill-opacity="0.94" stroke="#f28fb0" stroke-opacity="0.28"/>
+      <rect x="0" y="0" width="3" height="132" rx="1.5" fill="#f28fb0"/>
+
+      <rect x="16" y="18" width="32" height="32" rx="7" fill="#f28fb0" fill-opacity="0.14"/>
+      <g stroke="#f28fb0" stroke-width="1.7" fill="none" transform="translate(23.5, 25.5) scale(0.72)">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>
+      </g>
+
+      <text x="58" y="26" class="title">New message from Alex</text>
+      <text x="58" y="44" class="body">Are we pushing TideWM tonight?</text>
+      <text x="58" y="62" class="dim">Discord · ×3 · now</text>
+
+      <rect x="58" y="78" width="76" height="26" rx="6" fill="#f28fb0" fill-opacity="0.16" stroke="#f28fb0" stroke-opacity="0.35"/>
+      <text x="96" y="95" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#f28fb0">Reply</text>
+      <rect x="142" y="78" width="96" height="26" rx="6" fill="#dde3f6" fill-opacity="0.06"/>
+      <text x="190" y="95" text-anchor="middle" class="body" font-size="10.5">Mark read</text>
+
+      <path d="M316 16 L323 23 M323 16 L316 23" stroke="#69749a" stroke-width="1.5" stroke-linecap="round"/>
+      <rect x="3" y="129" width="336" height="2" fill="#dde3f6" fill-opacity="0.05"/>
+      <rect x="3" y="129" width="142" height="2" fill="#f28fb0"/>
+    </g>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- OPTION C: SPLIT-HEADER TELEMETRY BANNER                             -->
+  <!-- =================================================================== -->
+  <g transform="translate(768, 82)">
+    <text x="0" y="16" class="sec" fill="#dde3f6">C · TELEMETRY BANNER</text>
+    <text x="0" y="32" class="dim">Full dark header strip · bracketed body · action footer</text>
+
+    <!-- Toast C1 -->
+    <g transform="translate(0, 48)" filter="url(#drop)">
+      <rect width="340" height="128" rx="9" fill="url(#oceanCard)" stroke="#dde3f6" stroke-opacity="0.12"/>
+      <!-- Full dark top strip -->
+      <rect x="1" y="1" width="338" height="32" rx="8" fill="#080b17" fill-opacity="0.78"/>
+      <line x1="0" y1="33" x2="340" y2="33" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <path d="M0 10 V0 H10" fill="none" stroke="#a98bff" stroke-width="2"/>
+      <path d="M340 118 V128 H330" fill="none" stroke="#a98bff" stroke-width="2"/>
+
+      <g stroke="#a98bff" stroke-width="1.8" fill="none" transform="translate(11, 8) scale(0.66)">
+        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+      </g>
+      <text x="32" y="21" class="tag" fill="#dde3f6">UPDATES // SYSTEM</text>
+      <text x="300" y="21" text-anchor="end" class="dim">01:03</text>
+      <path d="M316 13 L323 20 M323 13 L316 20" stroke="#9aa3c4" stroke-width="1.5" stroke-linecap="round"/>
+
+      <text x="14" y="56" class="title">77 updates available</text>
+      <text x="14" y="75" class="body">Including gentoo-sources, mesa, wayland…</text>
+
+      <!-- Footer strip -->
+      <line x1="0" y1="92" x2="340" y2="92" stroke="#dde3f6" stroke-opacity="0.08"/>
+      <text x="14" y="113" class="dim">Click toast to open Updates</text>
+      <rect x="248" y="99" width="80" height="22" rx="5" fill="#a98bff"/>
+      <text x="288" y="114" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#080b17">Open</text>
+    </g>
+
+    <!-- Toast C2 -->
+    <g transform="translate(0, 194)" filter="url(#drop)">
+      <rect width="340" height="148" rx="9" fill="url(#oceanCard)" stroke="#f28fb0" stroke-opacity="0.34"/>
+      <rect x="1" y="1" width="338" height="32" rx="8" fill="#080b17" fill-opacity="0.82"/>
+      <line x1="0" y1="33" x2="340" y2="33" stroke="#f28fb0" stroke-opacity="0.25"/>
+      <path d="M0 10 V0 H10" fill="none" stroke="#f28fb0" stroke-width="2"/>
+      <path d="M340 138 V148 H330" fill="none" stroke="#f28fb0" stroke-width="2"/>
+
+      <circle cx="17" cy="17" r="4" fill="#f28fb0"/>
+      <text x="28" y="21" class="tag" fill="#f28fb0">DISCORD // CRITICAL</text>
+      <text x="300" y="21" text-anchor="end" class="dim">×3 · 01:03</text>
+      <path d="M316 13 L323 20 M323 13 L316 20" stroke="#9aa3c4" stroke-width="1.5" stroke-linecap="round"/>
+
+      <text x="14" y="58" class="title">New message from Alex</text>
+      <text x="14" y="77" class="body">Are we pushing the TideWM release</text>
+      <text x="14" y="93" class="body">tonight?</text>
+
+      <line x1="0" y1="108" x2="340" y2="108" stroke="#dde3f6" stroke-opacity="0.08"/>
+      <rect x="12" y="115" width="154" height="24" rx="5" fill="#a98bff" fill-opacity="0.18" stroke="#a98bff" stroke-opacity="0.35"/>
+      <text x="89" y="131" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#dde3f6">Reply</text>
+      <rect x="174" y="115" width="154" height="24" rx="5" fill="#080b17" fill-opacity="0.75" stroke="#dde3f6" stroke-opacity="0.12"/>
+      <text x="251" y="131" text-anchor="middle" class="body" font-size="10.5">Mark read</text>
+    </g>
+  </g>
+</svg>

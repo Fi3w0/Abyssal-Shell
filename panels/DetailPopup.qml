@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../components"
 import "../services"
 
 // Popup opened from a bar widget, placed right under (or beside) it: the
@@ -20,6 +21,9 @@ Scope {
     property var last: null
     // The window stays up until the closing animation is done.
     property bool shown: false
+    // Clipboard only: place the card next to the pointer once, not on every
+    // motion, so moving the pointer over the list can still click entries.
+    property bool pointerPlaced: false
     Connections {
         target: Shell
         function onDetailChanged() { root.sync() }
@@ -30,7 +34,10 @@ Scope {
             const fresh = !shown || !last || last.page !== d.page
             last = d
             shown = true
-            if (fresh) Qt.callLater(placeCard)
+            if (fresh) {
+                pointerPlaced = false
+                Qt.callLater(placeCard)
+            }
         }
     }
     function keepCardOnScreen() {
@@ -38,8 +45,29 @@ Scope {
         card.x = Math.max(8, Math.min(Math.max(8, win.width - card.width - 8), card.x))
         card.y = Math.max(8, Math.min(Math.max(8, win.height - card.height - 8), card.y))
     }
+    // Place the clipboard card beside the pointer, flipping at the screen
+    // edges. The catcher below supplies the pointer coordinates when its
+    // full-screen layer surface appears under the stationary cursor.
+    function placeAtPointer(px, py) {
+        if (!win.clipboard || pointerPlaced) return
+        if (card.width < 1 || card.height < 1) {
+            Qt.callLater(() => root.placeAtPointer(px, py))
+            return
+        }
+        const gap = 12
+        const maxX = Math.max(8, win.width - card.width - 8)
+        const maxY = Math.max(8, win.height - card.height - 8)
+        let x = px + gap
+        if (x > maxX) x = px - card.width - gap
+        let y = py + gap
+        if (y > maxY) y = py - card.height - gap
+        card.x = Math.max(8, Math.min(maxX, Math.round(x)))
+        card.y = Math.max(8, Math.min(maxY, Math.round(y)))
+        pointerPlaced = true
+    }
     function placeCard() {
         if (!win.clipboard) { card.x = 0; card.y = 0; return }
+        if (pointerPlaced) return
         card.x = edge === "left" ? win.inset : edge === "right" ? win.width - card.width - win.inset
             : (last ? last.pos : win.width / 2) - card.width / 2
         card.y = edge === "top" ? win.inset : edge === "bottom" ? win.height - card.height - win.inset
@@ -60,6 +88,9 @@ Scope {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
+            hoverEnabled: true
+            onEntered: if (win.clipboard) root.placeAtPointer(mouseX, mouseY)
+            onPositionChanged: if (win.clipboard) root.placeAtPointer(mouseX, mouseY)
             onClicked: Shell.detail = null
         }
     }
@@ -103,7 +134,15 @@ Scope {
         onHeightChanged: Qt.callLater(root.keepCardOnScreen)
 
         readonly property string page: root.last ? root.last.page : ""
-        implicitWidth: page === "clock" ? 680 : page === "notifications" || page === "clipboard" ? 380 : ["updates", "update-settings", "wallpaper-settings"].includes(page) ? 420 : page === "usage" ? 360 : page === "calendar" ? 320 : 340
+        readonly property bool archiveStyled: true
+        readonly property int maxScreenW: root.screen ? Math.max(320, root.screen.width - 24) : 1200
+        implicitWidth: Math.min(maxScreenW, page === "clock" ? 680
+            : page === "updates" ? 580
+            : page === "usage-settings" ? 520
+            : page === "usage" ? 500
+            : ["update-settings", "wallpaper-settings"].includes(page) ? 440
+            : page === "notifications" || page === "clipboard" ? 380
+            : page === "calendar" ? 320 : 340)
         implicitHeight: Math.min(card.implicitHeight, (root.screen ? root.screen.height : 900) - 2 * inset)
 
         Rectangle {
@@ -113,13 +152,22 @@ Scope {
             height: win.clipboard ? Math.max(0, Math.min(implicitHeight, win.height - 16)) : win.height
             onHeightChanged: Qt.callLater(root.keepCardOnScreen)
             implicitHeight: loader.implicitHeight + 28
-            radius: Theme.popupRadius
-            color: Theme.glassStrong
-            border.width: 1
+            radius: win.archiveStyled ? Theme.archiveGroupRadius : Theme.popupRadius
+            color: win.archiveStyled ? "transparent" : Theme.glassStrong
+            border.width: win.archiveStyled ? 0 : 1
             border.color: Theme.hairline
             clip: true
             focus: true
             Keys.onEscapePressed: Shell.detail = null
+
+            ArchiveFrame {
+                visible: win.archiveStyled
+                anchors.fill: parent
+                ocean: true
+                shaft: true
+                corners: true
+                cornerLength: 12
+            }
 
             property real t: root.open ? 1 : 0
             Behavior on t { NumberAnimation { duration: root.open ? 220 : 150; easing.type: Easing.OutCubic } }
@@ -136,7 +184,7 @@ Scope {
                 source: ({
                     wifi: "WifiPage.qml", bluetooth: "BluetoothPage.qml", sound: "SoundPage.qml",
                     calendar: "CalendarView.qml", notifications: "NotificationList.qml", clock: "ClockCenter.qml",
-                    clipboard: "ClipboardPanel.qml", updates: "UpdatesPanel.qml", "update-settings": "UpdateSettingsPage.qml", "wallpaper-settings": "WallpaperSettings.qml", drives: "DrivesPanel.qml", usage: "AiUsagePanel.qml"
+                    clipboard: "ClipboardPanel.qml", updates: "UpdatesPanel.qml", "update-settings": "UpdateSettingsPage.qml", "wallpaper-settings": "WallpaperSettings.qml", drives: "DrivesPanel.qml", usage: "AiUsagePanel.qml", "usage-settings": "AiUsageSettingsPage.qml"
                 })[win.page] || ""
                 onLoaded: {
                     if (win.clipboard) item.dragTarget = card

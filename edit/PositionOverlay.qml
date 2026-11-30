@@ -61,7 +61,7 @@ PanelWindow {
                 y: modelData === "top" ? 16 : modelData === "bottom" ? parent.height - height - 16 : parent.height * 0.18
                 width: vertical ? 64 : parent.width * 0.7
                 height: vertical ? parent.height * 0.64 : 64
-                radius: 18
+                radius: Theme.archiveGroupRadius
                 color: current ? Theme.alpha(Theme.cyan, 0.35) : taken ? Theme.alpha(Theme.overlay, 0.35)
                      : area.containsMouse ? Theme.alpha(Theme.cyan, 0.22) : Theme.alpha(Theme.cyan, 0.06)
                 border.width: 2
@@ -70,9 +70,9 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     rotation: target.vertical ? -90 : 0
-                    text: target.current ? "here now" : target.taken ? "taken" : modelData
+                    text: (target.current ? "HERE NOW" : target.taken ? "TAKEN" : modelData.toUpperCase())
                     color: target.taken ? Theme.subtext : Theme.cyan
-                    font { family: Theme.font; pixelSize: 13; bold: true }
+                    font { family: Theme.monoFont; pixelSize: 12; bold: true; letterSpacing: 1.0 }
                 }
 
                 MouseArea {

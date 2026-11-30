@@ -12,7 +12,7 @@ Controls.ComboBox {
     currentIndex: options.findIndex(o => o.value === selectedValue)
     implicitWidth: 180
     implicitHeight: Theme.controlHeight
-    font { family: Theme.font; pixelSize: Theme.controlFontSize }
+    font { family: Theme.monoFont; pixelSize: Theme.controlFontSize }
     padding: 0
     contentItem: Text {
         text: root.displayText
@@ -28,10 +28,10 @@ Controls.ComboBox {
         name: "chevron-down"; size: 13; color: Theme.subtext
     }
     background: Rectangle {
-        radius: Theme.controlRadius
-        color: root.hovered ? Theme.hover : Theme.chip
+        radius: Theme.archiveRadius
+        color: root.hovered ? Theme.hover : Theme.archiveDeep
         border.width: 1
-        border.color: root.activeFocus ? Theme.accent : Theme.hairline
+        border.color: root.activeFocus ? Theme.accent : root.hovered ? Theme.archiveGlowEdge : Theme.hairline
     }
     delegate: Controls.ItemDelegate {
         required property int index
@@ -45,7 +45,7 @@ Controls.ComboBox {
             elide: Text.ElideRight
         }
         background: Rectangle {
-            radius: 5
+            radius: Math.max(4, Theme.archiveRadius - 2)
             color: root.highlightedIndex === index ? Theme.accentSoft : "transparent"
         }
     }
@@ -62,10 +62,12 @@ Controls.ComboBox {
             highlightMoveDuration: 0
             Controls.ScrollIndicator.vertical: Controls.ScrollIndicator {}
         }
-        background: Rectangle {
-            color: Theme.glassStrong
-            radius: Theme.controlRadius
-            border { width: 1; color: Theme.controlEdge }
+        background: ArchiveFrame {
+            ocean: true
+            shaft: false
+            corners: false
+            radius: Theme.archiveGroupRadius
+            border.color: Theme.archiveGlowEdge
         }
     }
     onActivated: index => { if (options[index]) picked(options[index].value) }

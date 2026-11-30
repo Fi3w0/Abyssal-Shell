@@ -17,8 +17,8 @@ Rectangle {
 
     implicitWidth: 128
     implicitHeight: Theme.controlHeight
-    radius: Theme.controlRadius
-    color: Theme.chip
+    radius: Theme.archiveRadius
+    color: Theme.archiveDeep
     border.width: 1
     border.color: editor.activeFocus ? Theme.accent : Theme.hairline
     opacity: enabled ? 1 : 0.4

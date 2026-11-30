@@ -177,11 +177,20 @@ PanelWindow {
         y: Math.round(parent.height * 0.22 + (1 - t) * 14)
         width: 680
         height: col.implicitHeight + 16
-        radius: Theme.popupRadius
-        color: Theme.glassStrong
-        border.width: 1
-        border.color: Theme.alpha(Theme.text, 0.10)
+        radius: Theme.archiveGroupRadius
+        color: "transparent"
+        border.width: 0
+        clip: true
         MouseArea { anchors.fill: parent }
+
+        ArchiveFrame {
+            anchors.fill: parent
+            ocean: true
+            shaft: true
+            corners: true
+            cornerLength: 12
+            border.color: Theme.archiveGlowEdge
+        }
 
         Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
@@ -193,17 +202,22 @@ PanelWindow {
             // Search field
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 48
                 Layout.leftMargin: 14
                 Layout.rightMargin: 14
-                spacing: 14
+                spacing: 12
 
-                Icon { name: "search"; size: 20; color: Theme.accent }
+                Item {
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                    Layout.alignment: Qt.AlignVCenter
+                    Icon { anchors.centerIn: parent; name: "search"; size: 18; color: Theme.accent }
+                }
                 TextInput {
                     id: search
                     Layout.fillWidth: true
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 20 }
+                    font { family: Theme.monoFont; pixelSize: 16 }
                     clip: true
                     focus: true
                     onTextChanged: { root.query = text; root.selected = 0 }
@@ -215,7 +229,7 @@ PanelWindow {
                     Keys.onTabPressed: root.selected = (root.selected + 1) % Math.max(1, root.results.length)
                     Text {
                         visible: search.text === ""
-                        text: "Search apps and actions, a sum, or >command"
+                        text: "Search apps, actions, math, or >command"
                         color: Theme.overlay
                         font: search.font
                     }
@@ -231,9 +245,9 @@ PanelWindow {
 
             Text {
                 visible: root.query.trim() === "" && root.results.length > 0
-                text: Object.keys(root.usage).length ? "Most used" : "Apps"
+                text: (Object.keys(root.usage).length ? "MOST USED" : "APPS")
                 color: Theme.overlay
-                font { family: Theme.font; pixelSize: 10 }
+                font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 1.2 }
                 Layout.leftMargin: 14
                 Layout.topMargin: 2
             }
@@ -248,11 +262,19 @@ PanelWindow {
                     readonly property bool current: index === root.selected
 
                     Layout.fillWidth: true
-                    implicitHeight: 52
-                    radius: 14
+                    implicitHeight: 50
+                    radius: Theme.archiveRadius
                     color: current ? Theme.accentSoft : rowArea.containsMouse ? Theme.hover : "transparent"
                     border.width: current ? 1 : 0
-                    border.color: Theme.alpha(Theme.accent, 0.45)
+                    border.color: Theme.archiveGlowEdge
+
+                    Rectangle {
+                        visible: rowItem.current
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 7; bottomMargin: 7 }
+                        width: 2
+                        radius: 1
+                        color: Theme.accent
+                    }
 
                     RowLayout {
                         anchors { fill: parent; leftMargin: 12; rightMargin: 14 }

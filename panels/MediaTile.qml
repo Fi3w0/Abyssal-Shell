@@ -70,7 +70,7 @@ Item {
                 // Video thumbnails are 16:9; covers are square.
                 implicitHeight: root.compact ? 38 : 50
                 implicitWidth: root.videoId ? Math.round(implicitHeight * 16 / 9) : implicitHeight
-                radius: 10
+                radius: Theme.archiveRadius
                 color: Theme.surface1
                 border.width: 1
                 border.color: Theme.hairline

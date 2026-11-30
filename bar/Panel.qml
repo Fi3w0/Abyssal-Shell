@@ -26,19 +26,47 @@ PanelWindow {
     readonly property bool vertical: edge === "left" || edge === "right"
     readonly property string mode: config.width
     readonly property bool islands: mode === "islands"
+    readonly property bool capsules: mode === "capsules"
+    readonly property bool dock: mode === "dock"
+    readonly property bool segmentedSurface: islands || capsules
     readonly property int thickness: config.size
-    readonly property int gap: config.floating ? 6 : 0
+    readonly property int gap: config.margin !== null && config.margin !== undefined ? config.margin : (config.floating || dock ? 6 : 0)
     readonly property real along: vertical ? height : width
     // Content sits on the screen-edge side, `gap` away from it.
     readonly property real crossStart: (edge === "top" || edge === "left") ? gap : 0
-    readonly property real radius: config.floating || islands ? Math.min(thickness / 2, Theme.square ? 10 : 18) : 0
+    readonly property real radius: config.radius !== null && config.radius !== undefined
+        ? Math.min(thickness / 2, config.radius)
+        : (dock ? Math.min(thickness / 2, Theme.square ? 8 : 16)
+            : (config.floating || segmentedSurface ? Math.min(thickness / 2, Theme.square ? 10 : 18) : 0))
+    readonly property real effectiveOpacity: config.opacity !== null && config.opacity !== undefined
+        ? config.opacity : (config.look === "solid" ? 1.0 : Theme.glass.a)
+    function resolveColorToken(spec, fallbackColor) {
+        if (!spec || spec === "") return fallbackColor
+        if (spec === "crust") return Theme.crust
+        if (spec === "base") return Theme.base
+        if (spec === "surface0") return Theme.surface0
+        if (spec === "surface1") return Theme.surface1
+        if (spec === "accent") return Theme.accent
+        if (spec === "cyan") return Theme.cyan
+        if (spec === "rose") return Theme.rose
+        if (spec === "hairline") return Theme.hairline
+        return Qt.color(spec)
+    }
+    readonly property color surfaceColor: {
+        const base = resolveColorToken(config.bgColor, Theme.base)
+        return Theme.alpha(base, effectiveOpacity)
+    }
+    readonly property color panelBorderColor: resolveColorToken(config.borderColor, dock ? Theme.archiveGlowEdge : Theme.hairline)
+    readonly property int panelBorderWidth: config.borderWidth !== null && config.borderWidth !== undefined ? config.borderWidth : 1
     readonly property bool editing: Shell.editing
     readonly property bool selected: Shell.isEditTarget(output, edge)
 
     // Auto-hide reveal: hover, an open menu, or edit mode keep it out.
     property bool hovered: false
+    property var widgetPopups: ({})
+    function setWidgetPopup(index, open) { const next = Object.assign({}, widgetPopups); if (open) next[index] = true; else delete next[index]; widgetPopups = next }
     readonly property bool autohide: config.visibility === "autohide"
-    readonly property bool revealed: !autohide || hovered || editing || menu.visible
+    readonly property bool revealed: !autohide || hovered || editing || menu.visible || Object.keys(widgetPopups).length > 0
                                      || (Shell.quickSettings !== null && Shell.quickSettings.output === output)
     readonly property int hotStrip: 3
 
@@ -75,6 +103,7 @@ PanelWindow {
     function contextFor(item, index) {
         return { output: panel.output, edge: panel.edge, vertical: panel.vertical,
                  thickness: panel.thickness, index: index, options: item,
+                 setPopupOpen: function(open) { panel.setWidgetPopup(index, open) },
                  leading: index === 0, trailing: index === config.items.length - 1 }
     }
 
@@ -127,29 +156,30 @@ PanelWindow {
         }
         const minimums = segments.map(s => s.kind === "spacer" ? Math.max(editing ? 56 : 0, s.gap) : 0)
         const spacerTotal = minimums.reduce((a, b) => a + b, 0)
-        const pad = islands ? 0 : 10
+        const pad = segmentedSurface ? 0 : (dock ? 14 : 10)
         const full = along - 2 * gap
-        let box = mode === "fit" ? groupsTotal + spacerTotal + 2 * pad
+        const hugContent = mode === "fit" || dock
+        let box = hugContent ? groupsTotal + spacerTotal + 2 * pad
                 : mode === "custom" ? Math.max(groupsTotal + spacerTotal + 2 * pad, full * config.length / 100)
                 : full
         box = Math.min(box, full)
-        const start = gap + (mode === "fit" || mode === "custom" ? alignIn(full, box) : 0)
+        const start = gap + (hugContent || mode === "custom" ? alignIn(full, box) : 0)
         const inner = box - 2 * pad
         const free = Math.max(0, inner - groupsTotal - spacerTotal)
 
         const out = natural.map((len, i) => segments[i].kind === "spacer"
-            ? minimums[i] + (mode === "fit" ? 0 : free / Math.max(1, spacers)) : len)
+            ? minimums[i] + (hugContent ? 0 : free / Math.max(1, spacers)) : len)
 
         // left · spacer · middle · spacer · right: keep the middle centred.
         const kinds = segments.map(s => s.kind).join(",")
-        if (mode !== "fit" && kinds === "group,spacer,group,spacer,group" && natural[2] > 0) {
+        if (!hugContent && kinds === "group,spacer,group,spacer,group" && natural[2] > 0) {
             const rest = inner - natural[0] - natural[2] - natural[4]
             const left = Math.max(minimums[1], Math.min((inner - natural[2]) / 2 - natural[0], rest - minimums[3]))
             out[1] = left
             out[3] = rest - left
         }
 
-        let cursor = start + pad + (spacers === 0 && mode !== "fit" ? alignIn(inner, groupsTotal) : 0)
+        let cursor = start + pad + (spacers === 0 && !hugContent ? alignIn(inner, groupsTotal) : 0)
         const p = []
         for (let i = 0; i < n; i++) { p.push(cursor); cursor += out[i] }
         pos = p
@@ -246,26 +276,39 @@ PanelWindow {
             }
         }
 
-        // One background for fill / fit / custom.
+        // One background for fill / fit / dock / custom.
         Rectangle {
-            visible: !panel.islands && panel.boxLen > 0
+            visible: !panel.segmentedSurface && panel.boxLen > 0
             x: panel.vertical ? panel.crossStart : panel.boxStart
             y: panel.vertical ? panel.boxStart : panel.crossStart
             width: panel.vertical ? panel.thickness : panel.boxLen
             height: panel.vertical ? panel.boxLen : panel.thickness
             radius: panel.radius
-            color: panel.config.look === "solid" ? Theme.base : Theme.glass
-            border.width: 1
-            border.color: panel.config.floating ? Theme.hairline : "transparent"
+            color: panel.surfaceColor
+            border.width: panel.panelBorderWidth
+            border.color: (panel.config.floating || panel.dock || panel.config.borderColor !== "") ? panel.panelBorderColor : "transparent"
+
+            // Dock subtle accent rim on the outer edge.
+            Rectangle {
+                visible: panel.dock
+                anchors.horizontalCenter: !panel.vertical ? parent.horizontalCenter : undefined
+                anchors.verticalCenter: panel.vertical ? parent.verticalCenter : undefined
+                x: panel.edge === "left" ? 0 : panel.edge === "right" ? parent.width - 2 : 0
+                y: panel.edge === "top" ? 0 : panel.edge === "bottom" ? parent.height - 2 : 0
+                width: panel.vertical ? 2 : Math.max(24, parent.width - 36)
+                height: panel.vertical ? Math.max(24, parent.height - 36) : 2
+                radius: 1
+                color: Theme.alpha(Theme.accent, 0.45)
+            }
 
             // Flush panels get a hairline on their inner edge only.
             Rectangle {
-                visible: !panel.config.floating
-                color: Theme.alpha(Theme.text, 0.10)
-                width: panel.vertical ? 1 : parent.width
-                height: panel.vertical ? parent.height : 1
-                x: panel.edge === "left" ? parent.width - 1 : 0
-                y: panel.edge === "top" ? parent.height - 1 : 0
+                visible: !panel.config.floating && !panel.dock && panel.panelBorderWidth > 0
+                color: panel.config.borderColor !== "" ? panel.panelBorderColor : Theme.alpha(Theme.text, 0.10)
+                width: panel.vertical ? panel.panelBorderWidth : parent.width
+                height: panel.vertical ? parent.height : panel.panelBorderWidth
+                x: panel.edge === "left" ? parent.width - panel.panelBorderWidth : 0
+                y: panel.edge === "top" ? parent.height - panel.panelBorderWidth : 0
             }
         }
 
@@ -318,8 +361,12 @@ PanelWindow {
                     anchors.centerIn: parent
                     width: panel.vertical ? panel.thickness - 8 : parent.width
                     height: panel.vertical ? parent.height : panel.thickness - 8
-                    radius: Math.min(width, height) / 2
-                    color: panel.config.look === "solid" ? Theme.base : Theme.glass
+                    radius: panel.config.radius !== null && panel.config.radius !== undefined
+                        ? Math.min(Math.min(width, height) / 2, panel.config.radius)
+                        : Math.min(width, height) / 2
+                    color: panel.surfaceColor
+                    border.width: panel.panelBorderWidth
+                    border.color: panel.panelBorderColor
                 }
 
                 // A spacer shows itself only while editing.
@@ -385,18 +432,36 @@ PanelWindow {
                             readonly property real minimumContentHeight: loader.item && loader.item.minimumContentHeight !== undefined
                                 ? loader.item.minimumContentHeight : loader.implicitHeight
 
+                            readonly property bool isCapsule: panel.capsules && live && item.id !== "separator"
+                            readonly property int capsulePad: isCapsule ? 7 : 0
                             visible: live || (panel.editing && item.id !== "")
                             // Negative padding shrinks the slot, including its
                             // input area. A child's original MouseArea must
                             // never reach over the neighbouring widget.
                             clip: !panel.editing
                             implicitWidth: live
-                                ? Math.max(minimumContentWidth, loader.implicitWidth + (panel.vertical ? 0 : pad * 2))
+                                ? (panel.vertical
+                                    ? Math.max(isCapsule ? panel.thickness - 8 : 0, Math.max(minimumContentWidth, loader.implicitWidth))
+                                    : Math.max(minimumContentWidth, loader.implicitWidth + pad * 2) + capsulePad * 2)
                                 : (panel.vertical ? 30 : chip.implicitWidth + 16)
                             implicitHeight: live
-                                ? Math.max(minimumContentHeight, loader.implicitHeight + (panel.vertical ? pad * 2 : 0))
+                                ? (panel.vertical
+                                    ? Math.max(minimumContentHeight, loader.implicitHeight + pad * 2) + capsulePad * 2
+                                    : Math.max(isCapsule ? panel.thickness - 8 : 0, Math.max(minimumContentHeight, loader.implicitHeight)))
                                 : (panel.vertical ? chip.implicitWidth + 16 : 24)
                             opacity: drag.active && drag.from === index ? 0.3 : 1
+
+                            // Capsules mode: individual bordered pill per widget.
+                            Rectangle {
+                                visible: cell.isCapsule
+                                anchors.fill: parent
+                                radius: panel.config.radius !== null && panel.config.radius !== undefined
+                                    ? Math.min(Math.min(width, height) / 2, panel.config.radius)
+                                    : Math.min(width, height) / 2
+                                color: panel.surfaceColor
+                                border.width: panel.panelBorderWidth
+                                border.color: panel.panelBorderColor
+                            }
 
                             Loader {
                                 id: loader
@@ -502,17 +567,19 @@ PanelWindow {
         // being torn down crashed in QQuickItem::mapToScene.
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
-        Rectangle {
+        ArchiveFrame {
             anchors.fill: parent
-            radius: 14
-            color: Theme.glassStrong
-            border.width: 1
-            border.color: Theme.alpha(Theme.text, 0.10)
+            ocean: true
+            shaft: false
+            corners: true
+            cornerLength: 8
+            radius: Theme.archiveGroupRadius
+            border.color: Theme.archiveGlowEdge
 
             Column {
                 id: menuCol
                 anchors { top: parent.top; left: parent.left; right: parent.right; margins: 6 }
-                spacing: 1
+                spacing: 2
 
                 MenuItem {
                     icon: "pencil"
@@ -539,19 +606,22 @@ PanelWindow {
         signal activated()
 
         width: menuCol.width
-        height: 32
-        radius: 8
-        color: miArea.containsMouse ? Theme.alpha(Theme.accent, 0.18) : "transparent"
+        height: 30
+        radius: Theme.archiveRadius - 1
+        color: miArea.containsMouse ? Theme.accentSoft : "transparent"
 
         Row {
             anchors { fill: parent; leftMargin: 10 }
             spacing: 9
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: mi.icon; size: 14; color: Theme.subtext }
+            Item {
+                width: 16; height: parent.height
+                Icon { anchors.centerIn: parent; name: mi.icon; size: 14; color: miArea.containsMouse ? Theme.accent : Theme.subtext }
+            }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: mi.label
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.monoFont; pixelSize: 11 }
             }
         }
         MouseArea {

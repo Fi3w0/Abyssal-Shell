@@ -24,7 +24,9 @@ PanelWindow {
     property bool presetsOpen: false
     readonly property bool undo: Shell.removedPanel !== null && Shell.removedPanel.output === output
 
-    visible: (Shell.editing || noPanels) && !Shell.pickingPosition
+    // Only show as a fallback pill when there is no active panel workbench
+    // (zero panels on this display, or zero panels anywhere for recovery).
+    visible: (noPanels || (Shell.editing && Shell.editTarget === null)) && !Shell.pickingPosition
     WlrLayershell.namespace: "abyssal-edit-pill"
     WlrLayershell.layer: WlrLayer.Overlay
     anchors.bottom: true
@@ -35,15 +37,17 @@ PanelWindow {
     implicitHeight: pill.implicitHeight
     onVisibleChanged: presetsOpen = false
 
-    Rectangle {
+    ArchiveFrame {
         id: pill
         anchors.fill: parent
         implicitWidth: (Shell.editing ? row.implicitWidth : recovery.implicitWidth) + 24
         implicitHeight: (Shell.editing ? row.implicitHeight : recovery.implicitHeight) + 16
-        radius: 26
-        color: Theme.glassStrong
-        border.width: 1
-        border.color: Theme.alpha(Theme.cyan, 0.35)
+        ocean: true
+        shaft: false
+        corners: true
+        cornerLength: 8
+        radius: Theme.archiveGroupRadius
+        border.color: Theme.archiveGlowEdge
 
         RowLayout {
             id: row

@@ -16,8 +16,8 @@ RowLayout {
 
     Text {
         text: root.text.toUpperCase()
-        color: Theme.overlay
-        font { family: Theme.font; pixelSize: 9; letterSpacing: 1.6 }
+        color: Theme.accent
+        font { family: Theme.monoFont; pixelSize: 10; bold: true; letterSpacing: 1.2 }
     }
     Rectangle {
         visible: root.busy

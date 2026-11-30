@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import "../components/NotificationTargets.js" as NotificationTargets
 
 // Notification daemon. Every notification goes into `history` (the
 // notification centre) and, unless Do Not Disturb is on, out as a toast on
@@ -16,15 +17,17 @@ Singleton {
     property bool dnd: false
     property int  toastDuration: 4200
     property int  maxToasts: 5
+    property string osdPosition: "bottom"
     property var configuredDnd: undefined
     FileView {
         path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/abyssal/notifications.json"
         blockLoading: true; watchChanges: true; printErrors: false
-        onFileChanged: reload()
+        onFileChanged: { reload(); text(); }
         Component.onCompleted: text()
         onLoaded: {
             try {
                 const c = JSON.parse(text())
+                root.osdPosition = ["top", "bottom", "left", "right"].includes(c.osdPosition) ? c.osdPosition : "bottom"
                 if (typeof c.toastDuration === "number") root.toastDuration = Math.round(Math.max(1000, Math.min(30000, c.toastDuration)))
                 if (typeof c.maxToasts === "number") root.maxToasts = Math.round(Math.max(1, Math.min(10, c.maxToasts)))
                 if (typeof c.dnd === "boolean" && root.configuredDnd !== c.dnd) root.dnd = c.dnd
@@ -51,6 +54,19 @@ Singleton {
         return n.image ? String(n.image) : ""
     }
 
+    // Explicit source hints are targets for a user click, never arrival-time focus.
+    function targetFor(n) {
+        return n ? NotificationTargets.resolve(n.hints, n.desktopEntry, Tide.windows) : null
+    }
+
+    function urgencyFor(n) {
+        if (!n) return "normal"
+        const u = n.urgency
+        if (u === NotificationUrgency.Critical || u === 2 || u === "critical") return "critical"
+        if (u === NotificationUrgency.Low || u === 0 || u === "low") return "low"
+        return "normal"
+    }
+
     // `quiet`: into the history only, no toast and no unread dot (the ones
     // the server hands back after a shell reload, like Plasma does).
     // `onClick`: for the shell's own notifications, run when it is clicked.
@@ -62,15 +78,17 @@ Singleton {
             title: title || "",
             body: body || "",
             icon: appIcon || "",
+            urgency: urgencyFor(n),
             ts: Date.now(),
             time: Qt.formatDateTime(new Date(), "hh:mm"),
             notification: n,
             onClick: onClick || null,
+            target: root.targetFor(n),
             // A picture the app attached (screenshot, cover art), and the
             // server's id for the notification (survives a shell reload).
             image: imageFor(n),
             id: n ? n.id : 0,
-            hasDefault: n ? n.actions.some(a => a.identifier === "default") : typeof onClick === "function",
+            hasDefault: typeof onClick === "function" || root.targetFor(n) !== null || !!(n && n.actions.some(a => a.identifier === "default")),
             actions: n ? n.actions.filter(a => a.identifier !== "default").map(a => ({ id: a.identifier, text: a.text })) : []
         }
         // Back after a shell reload: take the place of the copy restored
@@ -93,6 +111,7 @@ Singleton {
         else if (item && item.notification) {
             const action = item.notification.actions.find(a => a.identifier === id)
             if (action) action.invoke()
+            else if (id === "default" && item.target) Tide.action(item.target)
         }
         remove(nid)
     }

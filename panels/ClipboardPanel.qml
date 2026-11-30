@@ -52,11 +52,11 @@ ColumnLayout {
             Row {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 spacing: 8
-                Icon { name: "clipboard"; size: 16; stroke: 1.7; color: Theme.subtext }
+                Icon { name: "clipboard"; size: 15; stroke: 1.7; color: Theme.accent }
                 Text {
-                    text: "Clipboard"
+                    text: "CLIPBOARD"
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 13; weight: Font.Medium }
+                    font { family: Theme.monoFont; pixelSize: 12; bold: true; letterSpacing: 1.2 }
                 }
             }
             Icon {
@@ -155,8 +155,10 @@ ColumnLayout {
             readonly property bool current: index === root.selected
             width: list.width
             implicitHeight: modelData.kind === "image" ? 58 : 42
-            radius: 10
-            color: current ? Theme.alpha(Theme.accent, 0.08) : hover.hovered ? Theme.alpha(Theme.text, 0.04) : "transparent"
+            radius: Theme.archiveRadius
+            color: current ? Theme.accentSoft : hover.hovered ? Theme.hover : "transparent"
+            border.width: current ? 1 : 0
+            border.color: Theme.archiveGlowEdge
 
             HoverHandler { id: hover }
 

@@ -187,10 +187,16 @@ Scope {
                      detail: Appearance.fromWallpaper ? "Theme follows it" : Themes.name(Themes.activeId),
                      action: () => Shell.toggleWallpaperPicker(root.screen.name) }
         case "usage": {
-            const c = AiUsage.used(AiUsage.claude, "5 hours"), x = AiUsage.used(AiUsage.codex, "5 hours")
-            return { icon: "gauge", title: "AI usage", on: AiUsage.peak >= 70, accent: AiUsage.peak >= 90 ? Theme.danger : Theme.warn,
-                     page: "usage", available: AiUsage.claude !== null || AiUsage.codex !== null,
-                     detail: [c >= 0 ? "Claude " + Math.round(c) + "%" : "", x >= 0 ? "Codex " + Math.round(x) + "%" : ""].filter(s => s).join(" · ") || "No data yet",
+            const parts = (AiUsage.providers || []).slice(0, 3).map(p => {
+                if (typeof p.primaryUsed === "number" && Number.isFinite(p.primaryUsed))
+                    return (p.short || p.name) + " " + Math.round(p.primaryUsed) + "%"
+                if (p.credits && p.credits.remaining !== undefined && p.credits.remaining !== null)
+                    return (p.short || p.name) + " " + (p.credits.unit || "") + p.credits.remaining
+                return ""
+            }).filter(s => s)
+            return { icon: "gauge", title: "AI usage", on: AiUsage.peak >= 70 || AiUsage.trouble, accent: AiUsage.peak >= 90 || AiUsage.trouble ? Theme.danger : Theme.warn,
+                     page: "usage", available: AiUsage.activeCount > 0,
+                     detail: parts.join(" · ") || (AiUsage.activeCount > 0 ? AiUsage.activeCount + " active" : "Add providers"),
                      action: () => root.page = "usage" }
         }
         case "vpn": {
@@ -287,10 +293,18 @@ Scope {
                 else if (root.editing) root.editing = false
                 else Shell.quickSettings = null
             }
-            radius: Theme.popupRadius
-            color: Theme.glassStrong
-            border.width: 1
-            border.color: Theme.hairline
+            radius: Theme.archiveGroupRadius
+            color: "transparent"
+            border.width: 0
+
+            ArchiveFrame {
+                anchors.fill: parent
+                ocean: true
+                shaft: true
+                corners: true
+                cornerLength: 12
+                border.color: Theme.archiveGlowEdge
+            }
 
             ColumnLayout {
                 id: col
@@ -434,11 +448,19 @@ Scope {
                                     readonly property bool usable: info.available !== false || info.setup === true
                                     readonly property color tint: info.on ? info.accent : Theme.subtext
                                     opacity: info.available !== false ? 1 : info.setup ? 0.7 : 0.4
-                                    radius: 13
-                                    color: tileArea.containsMouse ? Theme.alpha(Theme.text, 0.045) : Theme.alpha(Theme.text, 0.025)
+                                    radius: Theme.archiveRadius
+                                    color: tileArea.containsMouse ? Theme.hover : Theme.archiveDeep
                                     border.width: 1
-                                    border.color: info.on ? Theme.alpha(info.accent, 0.3) : Theme.alpha(Theme.text, 0.07)
+                                    border.color: info.on ? Theme.alpha(info.accent, 0.45) : Theme.hairline
                                     Behavior on border.color { ColorAnimation { duration: Theme.anim } }
+
+                                    Rectangle {
+                                        visible: tile.info.on
+                                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 7; bottomMargin: 7 }
+                                        width: 2
+                                        radius: 1
+                                        color: tile.info.accent
+                                    }
 
                                     // Soft light from the icon side when on.
                                     Rectangle {
@@ -545,10 +567,10 @@ Scope {
                                     readonly property bool mic: cell.it.id === "micvolume"
                                     readonly property bool wide: cell.p.w >= 4
                                     readonly property real value: mic ? (Audio.micMuted ? 0 : Audio.micVolume) : (Audio.muted ? 0 : Audio.volume)
-                                    radius: 13
-                                    color: Theme.alpha(Theme.text, 0.025)
+                                    radius: Theme.archiveRadius
+                                    color: Theme.archiveDeep
                                     border.width: 1
-                                    border.color: Theme.alpha(Theme.text, 0.07)
+                                    border.color: Theme.hairline
 
                                     Text {
                                         x: 46; y: 8
@@ -689,10 +711,10 @@ Scope {
                             Component {
                                 id: mediaTile
                                 Rectangle {
-                                    radius: 13
-                                    color: Theme.alpha(Theme.text, 0.025)
+                                    radius: Theme.archiveRadius
+                                    color: Theme.archiveDeep
                                     border.width: 1
-                                    border.color: Theme.alpha(Theme.text, 0.07)
+                                    border.color: Theme.hairline
                                     MediaTile {
                                         anchors.fill: parent
                                         compact: cell.p.w < 4

@@ -16,29 +16,38 @@ Rectangle {
     signal toggled()
     signal moreClicked()
 
-    implicitHeight: 60
-    radius: Theme.controlRadius
-    color: Theme.square ? (on ? Theme.accentSoft : area.containsMouse ? Theme.hover : Theme.surface0)
-                       : on ? Theme.alpha(onColor, 0.85) : area.containsMouse ? Theme.alpha(Theme.surface1, 0.95) : Theme.alpha(Theme.surface0, 0.9)
+    implicitHeight: 58
+    radius: Theme.archiveRadius
+    color: on ? Theme.alpha(onColor, 0.16) : area.containsMouse ? Theme.hover : Theme.archiveDeep
     border.width: 1
-    border.color: Theme.square ? (on ? Theme.alpha(onColor, 0.55) : Theme.hairline) : on ? "transparent" : Theme.hairline
+    border.color: on ? Theme.alpha(onColor, 0.55) : area.containsMouse ? Theme.archiveGlowEdge : Theme.hairline
     opacity: enabled ? 1 : 0.4
     Behavior on color { ColorAnimation { duration: Theme.anim } }
 
+    Rectangle {
+        visible: root.on
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 7; bottomMargin: 7 }
+        width: 2
+        radius: 1
+        color: root.onColor
+    }
+
     RowLayout {
-        anchors { fill: parent; leftMargin: 12; rightMargin: root.more ? 40 : 12 }
+        anchors { fill: parent; leftMargin: 12; rightMargin: root.more ? 38 : 12 }
         spacing: 10
 
         Rectangle {
-            implicitWidth: 34
-            implicitHeight: 34
-            radius: 11
-            color: root.on ? Theme.alpha(Theme.crust, 0.18) : Theme.alpha(Theme.crust, 0.5)
+            implicitWidth: 32
+            implicitHeight: 32
+            radius: Theme.archiveRadius - 1
+            color: root.on ? Theme.alpha(root.onColor, 0.16) : Theme.alpha(Theme.text, 0.04)
+            border.width: 1
+            border.color: root.on ? Theme.alpha(root.onColor, 0.35) : Theme.hairline
             Icon {
                 anchors.centerIn: parent
                 name: root.icon
-                size: 16
-                color: root.on ? (Theme.square ? root.onColor : Theme.crust) : Theme.subtext
+                size: 15
+                color: root.on ? root.onColor : Theme.subtext
             }
         }
 
@@ -47,15 +56,15 @@ Rectangle {
             Layout.fillWidth: true
             Text {
                 text: root.title
-                color: root.on && !Theme.square ? Theme.crust : Theme.text
-                font { family: Theme.font; pixelSize: 12; bold: true }
+                color: Theme.text
+                font { family: Theme.monoFont; pixelSize: 11; bold: true }
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
             Text {
                 text: root.detail
-                color: Theme.square ? Theme.subtext : root.on ? Theme.alpha(Theme.crust, 0.75) : Theme.overlay
-                font { family: Theme.font; pixelSize: 10 }
+                color: root.on ? Theme.subtext : Theme.overlay
+                font { family: Theme.monoFont; pixelSize: 10 }
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -73,18 +82,18 @@ Rectangle {
     Item {
         visible: root.more
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-        width: 36
+        width: 34
         Rectangle {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             width: 1
-            height: parent.height - 24
-            color: root.on && !Theme.square ? Theme.alpha(Theme.crust, 0.25) : Theme.hairline
+            height: parent.height - 22
+            color: Theme.hairline
         }
         Icon {
             anchors.centerIn: parent
             name: "chevron-right"
             size: 13
-            color: root.on && !Theme.square ? Theme.crust : Theme.subtext
+            color: root.on ? root.onColor : Theme.subtext
         }
         MouseArea {
             anchors.fill: parent
