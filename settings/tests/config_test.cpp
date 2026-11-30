@@ -46,6 +46,31 @@ void ConfigTest::draftsDoNotWrite() {
   QVERIFY(!read(config + "/abyssal/appearance.json").contains("mono"));
 }
 
+void ConfigTest::configSearchFindsDraftsAndIncludedFiles() {
+  write(config + "/tidewm/config.wave", "include \"input.wave\"\n");
+  write(config + "/tidewm/input.wave", "# keyboard\nrepeat_rate = 25\n");
+  ConfigStore store(root);
+  store.setText("appearance", "{\n  \"draftOnly\": \"\xF0\x9F\x8C\x8A repeat_rate\"\n}\n");
+  const auto found = store.searchDocuments("REPEAT_RATE");
+  const auto rows = found["results"].toList();
+  QCOMPARE(rows.size(), 2);
+  for (const auto &row : rows) {
+    const auto hit = row.toMap();
+    const auto text = store.text(hit["id"].toString());
+    QCOMPARE(text.mid(hit["offset"].toInt(), hit["length"].toInt()), QString("repeat_rate"));
+    QCOMPARE(hit["line"].toInt(), 2);
+  }
+  QVERIFY(!read(config + "/abyssal/appearance.json").contains("draftOnly"));
+  const auto capped = store.searchDocuments("repeat_rate", 1);
+  QCOMPARE(capped["total"].toInt(), 2);
+  QCOMPARE(capped["results"].toList().size(), 1);
+  QVERIFY(capped["truncated"].toBool());
+  QVERIFY(store.searchDocuments("  ")["results"].toList().isEmpty());
+  QVERIFY(store.searchDocuments("no-such-option")["results"].toList().isEmpty());
+  QVERIFY(!store.searchDocuments("input.wave")["results"].toList().isEmpty());
+  QVERIFY(!store.searchDocuments("Sample")["results"].toList().isEmpty());
+}
+
 void ConfigTest::applyPreservesUnknownAndBacksUp() {
   ConfigStore s(root);
   s.setValue("appearance", "mono", true);
@@ -123,6 +148,37 @@ void ConfigTest::keybindDuplicateIsBlocked() {
   QVERIFY(!s.setBinding(b["id"].toString(), b["line"].toInt(), "Super+A",
                         "toggle-floating"));
   QCOMPARE(s.dirtyCount(), 0);
+}
+
+void ConfigTest::bashShortcutsRoundTripAndPreserveComments() {
+  const auto path = config + "/tidewm/config.wave";
+  write(path, "# Existing keys\nbind Super+B { close-window } # keep this comment\n");
+  ConfigStore store(root);
+  const QString script = "value=\"O'Brien } # literal\"\nprintf '%s\\n' \"$value\" | cat\n# \\ $HOME \"quotes\"\n";
+  const auto action = store.shellShortcutAction(script);
+  QVERIFY(action.startsWith("spawn:bash -c "));
+  QVERIFY(!action.contains('\n'));
+  QCOMPARE(store.shortcutShellCommand(action), script);
+  QVERIFY(store.shellShortcutAction(" \n ").isEmpty());
+  QVERIFY(store.shellShortcutAction(QString("bad") + QChar::Null).isEmpty());
+  QVERIFY(store.shortcutShellCommand("spawn:kitty").isEmpty());
+  QVERIFY(store.shortcutShellCommand("spawn:bash -c 'echo unchanged'").isEmpty());
+  QVERIFY(store.setBinding("wave:" + path, 1, "Super+B", action));
+  QCOMPARE(store.bindings().size(), 1);
+  QCOMPARE(store.bindings()[0].toMap()["action"].toString(), action);
+  // Updating a script containing braces and hashes must not mistake its
+  // contents for a Wave comment.
+  QVERIFY(store.setBinding("wave:" + path, 1, "Super+B", action));
+  QVERIFY(store.text("wave:" + path).contains("} # keep this comment"));
+  QVERIFY(!read(path).contains("spawn:bash"));
+  QVERIFY(store.addShortcut("Super+F8", store.shellShortcutAction("printf '%s' '$HOME'")));
+  QVERIFY(!store.addShortcut("Super+B", action));
+  if (!QStandardPaths::findExecutable("wavefmt").isEmpty()) {
+    QVERIFY2(store.apply(), qPrintable(store.message()));
+    store.reload();
+    QCOMPARE(store.shortcutShellCommand(store.bindings()[0].toMap()["action"].toString()), script);
+    QVERIFY(read(path).contains("# keep this comment"));
+  }
 }
 
 void ConfigTest::autostartPreservesExistingStartup() {
@@ -449,4 +505,253 @@ void ConfigTest::invalidPresetsDoNotChangeDrafts() {
   s.setText("theme:" + editable, R"({"colors":{"base":"invalid"}})");
   QVERIFY(!s.exportPreset("theme", editable, QUrl::fromLocalFile(target)));
   QCOMPARE(read(target), QByteArray("keep me"));
+}
+
+
+void ConfigTest::historySearchAndSingleRevert() {
+  write(config + "/abyssal/notifications.json", R"({"maxToasts":3,"extra":"keep"})");
+  ConfigStore s(root);
+  s.beginEdit("Two related changes");
+  s.setValue("notifications", "maxToasts", 7);
+  s.setValue("notifications", "dnd", true);
+  s.endEdit();
+  QVERIFY(s.canUndo()); QCOMPARE(s.pendingChanges().size(), 1);
+  QVERIFY(s.settingModified("notifications.maxToasts"));
+  QVERIFY(!s.findSettings("padding").isEmpty());
+  QVERIFY(!s.findSettings("microphone").isEmpty());
+  s.undo(); QCOMPARE(s.dirtyCount(), 0); QVERIFY(s.canRedo());
+  s.redo(); QCOMPARE(s.value("notifications", "maxToasts").toInt(), 7);
+  QVERIFY(s.revertSetting("notifications.maxToasts"));
+  QCOMPARE(s.value("notifications", "maxToasts").toInt(), 3);
+  QVERIFY(s.value("notifications", "dnd").toBool());
+  QVERIFY(s.revertSetting("notifications.dnd")); QCOMPARE(s.dirtyCount(), 0);
+  QVERIFY(s.resetPage("notifications"));
+  QCOMPARE(s.value("notifications", "maxToasts").toInt(), 5);
+  QCOMPARE(s.value("notifications", "extra").toString(), "keep");
+  s.undo(); QCOMPARE(s.dirtyCount(), 0);
+  QVERIFY(!read(config + "/abyssal/notifications.json").contains("dnd"));
+  QVERIFY(s.setThemeColor("base", "#123456"));
+  QVERIFY(s.settingModified("theme.colors.base"));
+  QVERIFY(s.revertSetting("theme.colors.base"));
+  QVERIFY(!s.settingModified("theme.colors.base"));
+  s.rememberSearch("gaps"); s.rememberSearch("volume"); s.rememberSearch("GAPS");
+  QCOMPARE(s.searchHistory().first().toString(), "GAPS");
+  s.rememberLocation("keyboard", 250); QCOMPARE(s.navigationState()["position"].toDouble(), 250.);
+}
+void ConfigTest::wholeSetupPresetsAreAtomic() {
+  write(config + "/tidewm/config.wave", "engine = classic\ngaps = 8\n");
+  ConfigStore s(root);
+  if (!s.desktopEditable()) QSKIP("wavefmt unavailable");
+  const auto id = s.saveSetupPreset("My setup"); QVERIFY2(!id.isEmpty(), qPrintable(s.message()));
+  const auto exported = temp.path() + "/whole-setup.json";
+  QVERIFY(s.exportSetupPreset(id, QUrl::fromLocalFile(exported)));
+  s.setValue("notifications", "maxToasts", 8);
+  QVERIFY(s.setDesktopValue("gaps", 17));
+  const auto before = s.text("notifications");
+  QVERIFY2(s.loadSetupPreset(id), qPrintable(s.message()));
+  QCOMPARE(s.desktopValue("gaps").toInt(), 8);
+  s.undo(); QCOMPARE(s.desktopValue("gaps").toInt(), 17); QCOMPARE(s.text("notifications"), before);
+  auto invalid = QJsonDocument::fromJson(read(exported)).object();
+  invalid["desktop"] = QJsonObject{{"unsupported.key", 12}};
+  const auto path = temp.path() + "/invalid-setup.json";
+  write(path, QJsonDocument(invalid).toJson());
+  const auto count = s.dirtyCount(); const auto themes = s.themes().size();
+  QVERIFY(s.importSetupPreset(QUrl::fromLocalFile(path)).isEmpty());
+  QCOMPARE(s.dirtyCount(), count); QCOMPARE(s.themes().size(), themes);
+  QCOMPARE(s.desktopValue("gaps").toInt(), 17);
+  QVERIFY(!QFileInfo::exists(config + "/abyssal/setup-presets/" + id + ".json"));
+}
+void ConfigTest::scopedShortcutConflicts() {
+  write(config + "/tidewm/config.wave", "bind Super+Q { close-window }\nmode resize {\n bind Super+Q { focus-left }\n bind Ctrl+Alt+X { focus-right }\n}\n");
+  ConfigStore s(root); const auto id = "wave:" + config + "/tidewm/config.wave";
+  QCOMPARE(s.bindings().size(), 3);
+  QCOMPARE(s.bindings()[1].toMap()["scope"].toString(), "resize");
+  QCOMPARE(s.composeShortcut({"Shift", "Super", "Ctrl"}, "enter"), "Super+Ctrl+Shift+Return");
+  QVERIFY(!s.shortcutConflict("Super+Q").isEmpty());
+  QVERIFY(s.shortcutConflict("Super+Q", id, 2).isEmpty());
+  QVERIFY(!s.shortcutConflict("Alt+Control+x", id, 2).isEmpty());
+  QVERIFY(s.removeShortcut(id, 2)); QCOMPARE(s.bindings().size(), 2);
+  s.undo(); QCOMPARE(s.bindings().size(), 3);
+  QCOMPARE(read(config + "/tidewm/config.wave").count("bind"), 3);
+}
+void ConfigTest::embeddedWidgetsPreserveUnknown() {
+  write(root + "/components/WidgetSchema.js", ".pragma library\nvar registry = {clock:{name:'Clock'}}; function options(id) {return [{key:'date',label:'Date',default:false}];}\n");
+  write(config + "/abyssal/layout.json", R"({"version":2,"extra":42,"monitors":{"*":{"custom":true,"panels":[{"edge":"top","extra":"keep","items":[{"id":"clock","date":true,"custom":12},"spacer"]}]}}})");
+  ConfigStore s(root); QCOMPARE(s.widgetCatalog().size(), 1);
+  QVERIFY(!s.findSettings("Clock").isEmpty());
+  const QVariantList items{QVariantMap{{"id","clock"},{"date",false},{"custom",12}}, "spacer", "clock"};
+  QVERIFY2(s.editPanelItems("*", 0, items), qPrintable(s.message()));
+  QCOMPARE(s.value("layout","extra").toInt(), 42);
+  QCOMPARE(s.value("layout","monitors.*.panels.0.extra").toString(), "keep");
+  QCOMPARE(s.value("layout","monitors.*.panels.0.items.0.custom").toInt(), 12);
+  s.undo(); QCOMPARE(s.value("layout","monitors.*.panels.0.items").toList().size(), 2);
+}
+void ConfigTest::displayTransactions() {
+  const auto bin = temp.path() + "/display-tools";
+  const auto log = temp.path() + "/display-commands";
+  const auto tool = bin + "/wlr-randr";
+  const QByteArray state = R"([{"name":"TEST-1","enabled":true,"position":{"x":0,"y":0},"scale":1,"transform":"normal","modes":[{"width":1280,"height":720,"refresh":60,"current":true}]}])";
+  write(tool, "#!/bin/sh\nif [ \"$1\" = --json ]; then\ncat <<'STATE'\n" + state + "\nSTATE\nelse\nprintf '%s\\n' \"$@\" >> '" + log.toUtf8() + "'\nfi\n");
+  QFile::setPermissions(tool, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+  const auto oldPath = qgetenv("PATH"); qputenv("PATH", bin.toUtf8() + ":" + oldPath);
+  struct Restore { QByteArray path; ~Restore() { qputenv("PATH", path); } } restore{oldPath};
+  write(config + "/tidewm/config.wave", "# keep\noutput TEST-1 {\n    position = 0x0 # origin\n    scale = 1\n    transform = normal\n    vrr = false\n}\n");
+  ConfigStore s(root); auto candidate = s.displayState(); QCOMPARE(candidate.size(), 1);
+  auto output = candidate[0].toMap(); output["scale"] = 1.25; candidate[0] = output;
+  QVERIFY(s.testDisplays(candidate)); QCOMPARE(s.displayCountdown(), 15);
+  QVERIFY(s.keepDisplays()); QCOMPARE(s.displayCountdown(), 0); QVERIFY(s.displayPreview());
+  const auto text = s.text("wave:" + config + "/tidewm/config.wave");
+  QVERIFY(text.contains("scale = 1.25")); QVERIFY(text.contains("vrr = false")); QVERIFY(text.contains("# origin"));
+  QVERIFY(read(config + "/tidewm/config.wave").contains("scale = 1\n"));
+  s.undo(); QVERIFY(!s.displayPreview()); QCOMPARE(s.dirtyCount(), 0);
+  output["enabled"] = false; candidate[0] = output; QVERIFY(!s.testDisplays(candidate));
+  QVERIFY(s.testDisplays(s.displayState()));
+  QVERIFY(QMetaObject::invokeMethod(&s, "revertDisplays")); QVERIFY(!s.displayPreview());
+  QVERIFY(read(log).contains("1.25"));
+}
+
+void ConfigTest::systemSettingsAreScopedAndTransactional() {
+  const auto bin = temp.path() + "/system-tools";
+  const auto log = temp.path() + "/audio-commands";
+  const auto data = temp.path() + "/system-data";
+  const auto oldData = qgetenv("XDG_DATA_HOME"); qputenv("XDG_DATA_HOME", data.toUtf8());
+  const auto oldPath = qgetenv("PATH"); qputenv("PATH", bin.toUtf8() + ":" + oldPath);
+  struct Restore { QByteArray path, data; ~Restore() { qputenv("PATH",path); qputenv("XDG_DATA_HOME",data); qunsetenv("SETTINGS_FAIL_AUDIO"); } } restore{oldPath,oldData};
+  write(data + "/applications/settings-test-editor.desktop", "[Desktop Entry]\nType=Application\nName=Settings test editor\nExec=true\nMimeType=text/plain;\n");
+  write(config + "/mimeapps.list", "# shared preferences stay untouched\n");
+  write(config + "/tidewm-mimeapps.list", "# TideWM\n[Other]\ncustom=keep\n");
+  const auto tool = bin + "/pactl";
+  write(tool, "#!/bin/sh\nif [ \"$1\" = --format=json ]; then\nif [ \"$2\" = info ]; then\necho '{\"default_sink_name\":\"test-sink\",\"default_source_name\":\"test-source\"}'\nelse\nif [ \"$3\" = sinks ]; then name=test-sink; else name=test-source; fi\nprintf '[{\"name\":\"%s\",\"description\":\"Test device\",\"mute\":false,\"volume\":{\"mono\":{\"value_percent\":\"40%%\"}}}]\\n' \"$name\"\nfi\nelse\nprintf '%s ' \"$@\" >> '" + log.toUtf8() + "'\nprintf '\\n' >> '" + log.toUtf8() + "'\nif [ \"$1\" = set-sink-mute ] && [ \"$3\" = 1 ] && [ \"$SETTINGS_FAIL_AUDIO\" = 1 ]; then exit 1; fi\nfi\n");
+  QFile::setPermissions(tool, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+  ConfigStore s(root);
+  QVERIFY(s.setDefaultApplication("Text editor", "settings-test-editor.desktop"));
+  QVERIFY(s.text("mimeapps").contains("custom=keep"));
+  QVERIFY(!s.setDefaultApplication("Text editor", "missing.desktop"));
+  QVERIFY(s.soundState()["available"].toBool());
+  s.setValue("sound", "outputVolume", 65); s.setValue("sound", "outputMuted", true);
+  qputenv("SETTINGS_FAIL_AUDIO", "1");
+  QVERIFY(!s.apply());
+  QVERIFY(!QFileInfo::exists(config + "/abyssal/sound.json"));
+  QVERIFY(!read(config + "/tidewm-mimeapps.list").contains("settings-test-editor"));
+  QVERIFY(read(log).contains("set-sink-volume test-sink 40%"));
+  qunsetenv("SETTINGS_FAIL_AUDIO");
+  QVERIFY2(s.apply(), qPrintable(s.message()));
+  QVERIFY(read(config + "/tidewm-mimeapps.list").contains("text/plain=settings-test-editor.desktop;"));
+  QCOMPARE(read(config + "/mimeapps.list"), QByteArray("# shared preferences stay untouched\n"));
+  QCOMPARE(s.dirtyCount(), 0);
+}
+
+
+void ConfigTest::windowRulesPreserveSourcesAndRejectStaleEdits() {
+  const auto main = config + "/tidewm/config.wave";
+  const auto inc = config + "/tidewm/apps.wave";
+  const QByteArray first = "rule {\n    app_id = kitty\n    opacity = 0.8 # first rule\n    border {\n        width = 3\n    }\n}\n";
+  const QByteArray second = "rule {\n    title = \"A } # B\"\n    opacity = 0.6 # preserve me\n    custom_future = keep\n}\n";
+  write(main, "include \"apps.wave\"\nrule {\n    app_id = parent\n    float = true\n}\n");
+  write(inc, first + second);
+  ConfigStore store(root);
+  const auto list = store.windowRules();
+  QCOMPARE(list.size(), 3);
+  QCOMPARE(list[0].toMap()["title"].toString(), QString("kitty"));
+  QCOMPARE(list[1].toMap()["title"].toString(), QString("A } # B"));
+  QCOMPARE(list[2].toMap()["title"].toString(), QString("parent"));
+  const auto selected = list[1].toMap();
+  const auto id = selected["document"].toString(), token = selected["token"].toString();
+  auto changed = store.setWindowRule(id, token, "opacity", 0.9);
+  QVERIFY2(!changed.isEmpty(), qPrintable(store.message()));
+  QVERIFY(store.text(id).startsWith(QString::fromUtf8(first)));
+  QVERIFY(store.text(id).contains("opacity = 0.9 # preserve me"));
+  QVERIFY(store.text(id).contains("custom_future = keep"));
+  QCOMPARE(read(inc), first + second);
+  const auto before = store.text(id);
+  QVERIFY(store.setWindowRule(id, token, "opacity", 0.1).isEmpty());
+  QCOMPARE(store.text(id), before);
+  QVERIFY(store.setWindowRule(id, changed["token"].toString(), "opacity", 2).isEmpty());
+  QVERIFY(store.setWindowRule(id, changed["token"].toString(), "title", QVariant()).isEmpty());
+  QCOMPARE(store.text(id), before);
+  changed = store.setWindowRule(id, changed["token"].toString(), "opacity", QVariant());
+  QVERIFY(!changed.isEmpty());
+  QVERIFY(!changed["values"].toMap().contains("opacity"));
+  QVERIFY(store.text(id).contains("# preserve me"));
+  const auto firstRule = store.windowRules()[0].toMap();
+  QVERIFY(store.setWindowRule(id, firstRule["token"].toString(), "border", "off").isEmpty());
+  auto updatedFirst = store.setWindowRule(id, firstRule["token"].toString(), "block_capture", false);
+  QVERIFY(!updatedFirst.isEmpty());
+  QCOMPARE(updatedFirst["values"].toMap()["block_capture"].toBool(), false);
+  QVERIFY(store.text(id).contains("    border {\n        width = 3\n    }"));
+  QVERIFY2(store.apply(), qPrintable(store.message()));
+  QCOMPARE(store.dirtyCount(), 0);
+  QVERIFY(read(inc).contains("custom_future = keep"));
+}
+
+void ConfigTest::windowRulesDraftLifecycle() {
+  const auto main = config + "/tidewm/config.wave";
+  write(main, "# Keep the parent exactly\ngaps = 8\n");
+  ConfigStore store(root);
+  auto rule = store.addWindowRule({{"app_id", "Kitty \"quoted\" \\ literal"}});
+  QVERIFY2(!rule.isEmpty(), qPrintable(store.message()));
+  QCOMPARE(store.windowRules().size(), 1);
+  QCOMPARE(read(main), QByteArray("# Keep the parent exactly\ngaps = 8\n"));
+  QVERIFY(!QFileInfo::exists(config + "/tidewm/abyssal-window-rules.wave"));
+  store.undo();
+  QVERIFY(store.windowRules().isEmpty());
+  QCOMPARE(store.dirtyCount(), 0);
+  store.redo();
+  QCOMPARE(store.windowRules().size(), 1);
+  rule = store.windowRules()[0].toMap();
+  QCOMPARE(rule["values"].toMap()["app_id"].toString(), QString("Kitty \"quoted\" \\ literal"));
+  auto next = store.setWindowRule(rule["document"].toString(), rule["token"].toString(), "on_workspace", 2);
+  QVERIFY(!next.isEmpty());
+  QVERIFY(store.setWindowRule(next["document"].toString(), next["token"].toString(), "float", true).isEmpty());
+  QVERIFY(store.setWindowRule(next["document"].toString(), next["token"].toString(), "on_workspace", 2.5).isEmpty());
+  QVERIFY(store.setWindowRule(next["document"].toString(), next["token"].toString(), "glass", "invented").isEmpty());
+  QVERIFY2(store.apply(), qPrintable(store.message()));
+  QCOMPARE(store.windowRules().size(), 1);
+  rule = store.windowRules()[0].toMap();
+  QVERIFY(store.removeWindowRule(rule["document"].toString(), rule["token"].toString()));
+  QVERIFY(store.windowRules().isEmpty());
+  store.undo();
+  QCOMPARE(store.windowRules().size(), 1);
+  rule = store.windowRules()[0].toMap();
+  next = store.setWindowRule(rule["document"].toString(), rule["token"].toString(), "opacity", 0.7);
+  QVERIFY(!next.isEmpty());
+  write(main, "# External edit\ngaps = 9\n");
+  QVERIFY(!store.apply());
+  QCOMPARE(read(main), QByteArray("# External edit\ngaps = 9\n"));
+  // Dynamic/compact rules remain visible without offering destructive edits.
+  write(main, "rule { app_id = kitty }\nrule {\n app_id = @variable\n opacity = 0.8\n}\n");
+  store.reload();
+  QCOMPARE(store.windowRules().size(), 2);
+  rule = store.windowRules()[0].toMap();
+  QVERIFY(rule["readOnly"].toBool());
+  QVERIFY(!store.removeWindowRule(rule["document"].toString(), rule["token"].toString()));
+  QVERIFY(store.addWindowRule({}).isEmpty());
+}
+
+
+void ConfigTest::windowRulesReuseIncludedSymlink() {
+  const auto path = config + "/tidewm/abyssal-window-rules.wave";
+  const auto alias = config + "/tidewm/rules-alias.wave";
+  const auto main = config + "/tidewm/config.wave";
+  write(path, "rule {\n app_id = existing\n opacity = 0.9\n}\n");
+  QVERIFY(QFile::link(path, alias));
+  const QByteArray original = "include \"rules-alias.wave\"\n# keep this include\n";
+  write(main, original);
+  ConfigStore store(root);
+  const auto rule = store.addWindowRule({{"app_id", "added"}});
+  QVERIFY2(!rule.isEmpty(), qPrintable(store.message()));
+  QCOMPARE(store.windowRules().size(), 2);
+  QCOMPARE(store.text("wave:" + main), QString::fromUtf8(original));
+  QCOMPARE(rule["document"].toString(), QString("wave:" + alias));
+  QVERIFY2(store.apply(), qPrintable(store.message()));
+  QCOMPARE(read(main), original);
+  QVERIFY(QFileInfo(alias).isSymLink());
+  QVERIFY(read(path).contains("added"));
+  // A malformed managed file must not leave an include or half-added draft.
+  write(main, "# no includes\n");
+  write(path, "rule {\n app_id = broken\n");
+  store.reload();
+  QVERIFY(store.addWindowRule({{"app_id", "new"}}).isEmpty());
+  QCOMPARE(store.dirtyCount(), 0);
+  QCOMPARE(read(main), QByteArray("# no includes\n"));
 }

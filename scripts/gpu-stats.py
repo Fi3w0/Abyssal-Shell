@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shlex
@@ -60,20 +61,51 @@ def nvidia_readings(addresses):
         return {}
 
 
-def display_name(address, fallback):
-    if shutil.which("lspci"):
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "abyssal"
+NAME_CACHE = CACHE_DIR / "gpu-names.json"
+
+
+def load_names():
+    try:
+        data = json.loads(NAME_CACHE.read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_names(names):
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = NAME_CACHE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(names, indent=1, sort_keys=True))
+        tmp.replace(NAME_CACHE)
+    except OSError:
+        pass
+
+
+def display_name(address, fallback, names, lspci):
+    # The marketing name never changes for a given PCI address; lspci is a
+    # process per device per poll otherwise (every 10 s, forever).
+    cached = names.get(address)
+    if isinstance(cached, str) and cached:
+        return cached
+    if lspci:
         try:
             result = subprocess.run(["lspci", "-s", address, "-mm"],
                                     capture_output=True, text=True, timeout=1, check=True)
             parts = shlex.split(result.stdout)
             if len(parts) >= 4:
+                names[address] = parts[3]
                 return parts[3]
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
     return fallback
 
 
-def collect(drm_root=Path("/sys/class/drm"), nvidia=None):
+def collect(drm_root=Path("/sys/class/drm"), nvidia=None, names=None):
+    cached = load_names() if names is None else names
+    before = len(cached)
+    have_lspci = shutil.which("lspci")
     devices = {}
     for card in sorted(drm_root.glob("card*")):
         if not re.fullmatch(r"card\d+", card.name):
@@ -96,7 +128,7 @@ def collect(drm_root=Path("/sys/class/drm"), nvidia=None):
                     break
         devices[address] = {
             "id": "pci:" + address, "pci": address, "vendor": vendor,
-            "name": display_name(address, vendor + " " + address),
+            "name": display_name(address, vendor + " " + address, cached, have_lspci),
             "usage": usage, "temperature": temperature, "suspended": sleeping,
         }
     # Do not wake a suspended discrete GPU merely to draw its widget.
@@ -106,6 +138,8 @@ def collect(drm_root=Path("/sys/class/drm"), nvidia=None):
     for address, sample in readings.items():
         if address in devices and not devices[address]["suspended"]:
             devices[address].update(sample)
+    if names is None and len(cached) != before:
+        save_names(cached)
     return list(devices.values())
 
 

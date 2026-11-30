@@ -1,7 +1,8 @@
 # Settings audit and implementation — 2026-10-22
 
-The rule is that ordinary pages offer choices and actions; raw file contents,
-commands and configuration diagnostics belong in Expert › Config files.
+Ordinary pages offer choices and actions; raw file contents and configuration
+diagnostics belong in Expert › Config files. Per Fiw's 2026-10-23 request,
+Shortcuts also provides explicit custom Bash and TideWM action editors.
 
 | Area | Decision | Current behaviour and storage |
 | --- | --- | --- |
@@ -12,7 +13,7 @@ commands and configuration diagnostics belong in Expert › Config files.
 | Windows & workspaces | Replace raw editor | Classic/Scroll/Ocean cards; classic layouts, gaps, borders, rounding, shadows, column width/centring/width presets and Ocean choices. |
 | Motion & effects | Add controls | Animation presets, durations, slowdown, workspace style, water effects, drag softness. Preset values and precedence follow the existing TideWM implementation. |
 | Keyboard & touchpad | Add controls | Installed XKB layout picker, repeat settings/test field, focus behaviour and touchpad controls. Unspecified touchpad switches use an explicit “keep existing” state, not a guessed hardware default. |
-| Shortcuts | Replace command fields | Record keys and choose an action or installed application. Existing custom actions are retained without exposing their command text. Duplicate chords are rejected. |
+| Shortcuts | Searchable action and command picker | Record keys; choose a desktop action/application, write a Bash script, or edit a TideWM action. The bounded picker has separate search lists. Existing custom commands are preserved; duplicate chords are rejected visibly. Saving never executes commands. |
 | Startup apps | Replace command fields | Installed-app picker, enable/disable and remove. Existing commands are retained. Writes additional startup entries through the existing autostart pipeline. |
 | Notifications | Keep, improve units | Duration slider in seconds, visible count and DND. Stored in existing `notifications.json` units. |
 | Power & idle | Keep | Existing blank/lock timers; no claim that blanking powers displays off. |

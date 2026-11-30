@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="780" viewBox="0 0 1180 780">
+<defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="#16305a"/><stop offset=".42" stop-color="#0c1020"/><stop offset="1" stop-color="#080b17"/></linearGradient><linearGradient id="selected"><stop stop-color="#a98bff" stop-opacity=".18"/><stop offset="1" stop-color="#a98bff" stop-opacity="0"/></linearGradient><radialGradient id="light"><stop stop-color="#7fd6e6" stop-opacity=".06"/><stop offset="1" stop-color="#7fd6e6" stop-opacity="0"/></radialGradient></defs>
+<rect x="0" y="0" width="1180" height="780" rx="0" fill="url(#water)"/>
+<ellipse cx="830" cy="70" rx="450" ry="300" fill="url(#light)"/>
+<circle cx="341" cy="317" r=".8" fill="#dde3f6" opacity=".2"/>
+<circle cx="747" cy="114" r=".8" fill="#dde3f6" opacity=".2"/>
+<circle cx="1121" cy="655" r=".8" fill="#dde3f6" opacity=".2"/>
+<circle cx="599" cy="689" r=".8" fill="#dde3f6" opacity=".2"/>
+<circle cx="1024" cy="363" r=".8" fill="#dde3f6" opacity=".2"/>
+<circle cx="830" cy="223" r=".8" fill="#dde3f6" opacity=".2"/>
+<circle cx="371" cy="651" r=".8" fill="#dde3f6" opacity=".2"/>
+<rect x="0" y="0" width="1180" height="42" rx="0" fill="#080b17" opacity=".84"/>
+<text x="25" y="27" font-family="JetBrains Mono, monospace" font-size="20" font-weight="400" fill="#9aa3c4" text-anchor="start">‹</text>
+<text x="55" y="26" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#dde3f6" text-anchor="start">abyssal</text>
+<text x="128" y="26" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">· settings — windows</text>
+<text x="1066" y="26" font-family="JetBrains Mono, monospace" font-size="16" font-weight="400" fill="#9aa3c4" text-anchor="start">−</text>
+<text x="1109" y="26" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#9aa3c4" text-anchor="start">□</text>
+<text x="1155" y="26" font-family="JetBrains Mono, monospace" font-size="16" font-weight="400" fill="#9aa3c4" text-anchor="start">×</text>
+<rect x="0" y="42" width="262" height="738" rx="0" fill="#080b17" opacity=".58"/>
+<path d="M261 42L261 780" stroke="#212841"/>
+<rect x="13" y="57" width="236" height="65" rx="8" fill="#080b17" stroke="#212841"/>
+<rect x="26" y="71" width="34" height="34" rx="6" fill="#212841"/>
+<text x="43" y="94" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700" fill="#a98bff" text-anchor="middle">f</text>
+<text x="73" y="81" font-family="JetBrains Mono, monospace" font-size="14" font-weight="600" fill="#dde3f6" text-anchor="start">fiw</text>
+<text x="73" y="103" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">Abyssal Tide</text>
+<rect x="13" y="134" width="236" height="34" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="25" y="156" font-family="JetBrains Mono, monospace" font-size="13" font-weight="400" fill="#9aa3c4" text-anchor="start">Search settings</text>
+<text x="237" y="156" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="end">⌃F</text>
+<text x="23" y="208" font-family="JetBrains Mono, monospace" font-size="15" font-weight="400" fill="#9aa3c4" text-anchor="start">›</text>
+<text x="44" y="208" font-family="JetBrains Mono, monospace" font-size="13" font-weight="400" fill="#9aa3c4" text-anchor="start">Overview</text>
+<text x="23" y="249" font-family="JetBrains Mono, monospace" font-size="15" font-weight="400" fill="#9aa3c4" text-anchor="start">›</text>
+<text x="44" y="249" font-family="JetBrains Mono, monospace" font-size="13" font-weight="400" fill="#9aa3c4" text-anchor="start">Look</text>
+<text x="23" y="290" font-family="JetBrains Mono, monospace" font-size="15" font-weight="400" fill="#dde3f6" text-anchor="start">⌄</text>
+<text x="44" y="290" font-family="JetBrains Mono, monospace" font-size="13" font-weight="600" fill="#dde3f6" text-anchor="start">Desktop</text>
+<rect x="34" y="317" width="12" height="10" rx="2" fill="none" stroke="#525c7e"/>
+<text x="59" y="329" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#9aa3c4" text-anchor="start">Layout</text>
+<rect x="13" y="344" width="236" height="36" rx="6" fill="url(#selected)"/>
+<rect x="13" y="344" width="2" height="36" rx="0" fill="#a98bff"/>
+<rect x="34" y="357" width="12" height="10" rx="2" fill="none" stroke="#a98bff"/>
+<text x="59" y="369" font-family="JetBrains Mono, monospace" font-size="14" font-weight="600" fill="#a98bff" text-anchor="start">Windows</text>
+<rect x="34" y="397" width="12" height="10" rx="2" fill="none" stroke="#525c7e"/>
+<text x="59" y="409" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#9aa3c4" text-anchor="start">Workspaces</text>
+<rect x="34" y="437" width="12" height="10" rx="2" fill="none" stroke="#525c7e"/>
+<text x="59" y="449" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#9aa3c4" text-anchor="start">Motion &amp; effects</text>
+<rect x="34" y="477" width="12" height="10" rx="2" fill="none" stroke="#525c7e"/>
+<text x="59" y="489" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#9aa3c4" text-anchor="start">Displays</text>
+<text x="23" y="542" font-family="JetBrains Mono, monospace" font-size="15" font-weight="400" fill="#9aa3c4" text-anchor="start">›</text>
+<text x="44" y="542" font-family="JetBrains Mono, monospace" font-size="13" font-weight="400" fill="#9aa3c4" text-anchor="start">Input</text>
+<text x="23" y="585" font-family="JetBrains Mono, monospace" font-size="15" font-weight="400" fill="#9aa3c4" text-anchor="start">›</text>
+<text x="44" y="585" font-family="JetBrains Mono, monospace" font-size="13" font-weight="400" fill="#9aa3c4" text-anchor="start">System</text>
+<text x="23" y="628" font-family="JetBrains Mono, monospace" font-size="15" font-weight="400" fill="#9aa3c4" text-anchor="start">›</text>
+<text x="44" y="628" font-family="JetBrains Mono, monospace" font-size="13" font-weight="400" fill="#9aa3c4" text-anchor="start">Expert</text>
+<text x="18" y="756" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">fiw · gentoo</text>
+<text x="286" y="78" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">desktop › windows</text>
+<text x="286" y="117" font-family="JetBrains Mono, monospace" font-size="28" font-weight="700" fill="#dde3f6" text-anchor="start">Windows</text>
+<text x="286" y="145" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">Spacing, decoration and focus behaviour.</text>
+<rect x="982" y="96" width="172" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="1068.0" y="116" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Restore defaults…</text>
+<rect x="286" y="165" width="868" height="116" rx="10" fill="#dde3f6" opacity=".025"/>
+<rect x="286" y="165" width="868" height="116" rx="10" fill="none" stroke="#212841"/>
+<path d="M286 177V165H298 M1142 281H1154V269" fill="none" stroke="#a98bff" stroke-width="2"/>
+<text x="302" y="192" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600" fill="#a98bff" text-anchor="start">Layout preview</text>
+<rect x="1016" y="176" width="124" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="1078.0" y="196" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Expand preview</text>
+<rect x="302" y="207" width="832" height="58" rx="6" fill="#080b17"/>
+<rect x="310" y="215" width="316" height="42" rx="5" fill="#212841" stroke="#a98bff"/>
+<rect x="634" y="215" width="244" height="42" rx="5" fill="#161b2e" stroke="#212841"/>
+<rect x="886" y="215" width="240" height="42" rx="5" fill="#161b2e" stroke="#212841"/>
+<text x="468" y="241" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Focused window</text>
+<text x="756" y="241" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="middle">Window 2</text>
+<text x="1006" y="241" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="middle">Window 3</text>
+<rect x="286" y="299" width="868" height="98" rx="10" fill="#dde3f6" opacity=".025"/>
+<rect x="286" y="299" width="868" height="98" rx="10" fill="none" stroke="#212841"/>
+<path d="M286 311V299H298 M1142 397H1154V385" fill="none" stroke="#a98bff" stroke-width="2"/>
+<text x="302" y="326" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600" fill="#a98bff" text-anchor="start">Spacing</text>
+<text x="302" y="368" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#dde3f6" text-anchor="start">Space between windows</text>
+<path d="M891 363H1009" stroke="#525c7e"/>
+<path d="M891 363H920.5" stroke="#a98bff"/>
+<circle cx="920.5" cy="363" r="5" fill="#dde3f6"/>
+<rect x="1029" y="348" width="64" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="1061" y="368" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#dde3f6" text-anchor="middle">8</text>
+<text x="1113" y="368" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">px</text>
+<rect x="286" y="415" width="868" height="253" rx="10" fill="#dde3f6" opacity=".025"/>
+<rect x="286" y="415" width="868" height="253" rx="10" fill="none" stroke="#212841"/>
+<path d="M286 427V415H298 M1142 668H1154V656" fill="none" stroke="#a98bff" stroke-width="2"/>
+<text x="302" y="442" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600" fill="#a98bff" text-anchor="start">Borders &amp; corners</text>
+<text x="302" y="484" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#dde3f6" text-anchor="start">Border width</text>
+<path d="M891 479H1009" stroke="#525c7e"/>
+<path d="M891 479H908.7" stroke="#a98bff"/>
+<circle cx="908.7" cy="479" r="5" fill="#dde3f6"/>
+<rect x="1029" y="464" width="64" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="1061" y="484" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#dde3f6" text-anchor="middle">2</text>
+<text x="1113" y="484" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">px</text>
+<path d="M302 505H1138" stroke="#212841"/>
+<text x="302" y="540" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#dde3f6" text-anchor="start">Corner rounding</text>
+<path d="M891 535H1009" stroke="#525c7e"/>
+<path d="M891 535H944.1" stroke="#a98bff"/>
+<circle cx="944.1" cy="535" r="5" fill="#dde3f6"/>
+<rect x="1029" y="520" width="64" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="1061" y="540" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#dde3f6" text-anchor="middle">12</text>
+<text x="1113" y="540" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">px</text>
+<path d="M302 562H1138" stroke="#212841"/>
+<text x="302" y="646" font-family="JetBrains Mono, monospace" font-size="14" font-weight="400" fill="#dde3f6" text-anchor="start">Animate the focus border</text>
+<rect x="1093" y="628" width="42" height="24" rx="12" fill="#212841"/>
+<circle cx="1105" cy="640" r="8" fill="#9aa3c4"/>
+<text x="302" y="591" font-family="JetBrains Mono, monospace" font-size="14" fill="#dde3f6">Shadow softness</text><path d="M891 586H1009" stroke="#525c7e"/><path d="M891 586H945" stroke="#a98bff"/><circle cx="945" cy="586" r="5" fill="#dde3f6"/><rect x="1029" y="571" width="64" height="30" rx="6" fill="#080b17" stroke="#212841"/><text x="1061" y="591" font-family="JetBrains Mono, monospace" font-size="14" fill="#dde3f6" text-anchor="middle">28</text><text x="1113" y="591" font-family="JetBrains Mono, monospace" font-size="12" fill="#9aa3c4">px</text>
+<text x="302" y="699" font-family="JetBrains Mono, monospace" font-size="13" font-weight="400" fill="#9aa3c4" text-anchor="start">›  Advanced focus settings</text>
+<text x="286" y="725" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="start">Related</text>
+<rect x="368" y="705" width="105" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="420.5" y="725" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Layout</text>
+<rect x="481" y="705" width="131" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="546.5" y="725" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Workspaces</text>
+<rect x="620" y="705" width="150" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="695.0" y="725" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Motion &amp; effects</text>
+<rect x="262" y="738" width="918" height="42" rx="0" fill="#080b17" opacity=".85"/>
+<path d="M262 738H1180" stroke="#212841"/>
+<circle cx="289" cy="759" r="3" fill="#8be0b0"/>
+<text x="304" y="764" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="start">Changes saved</text>
+<rect x="767" y="744" width="73" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="803.5" y="764" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Undo</text>
+<rect x="848" y="744" width="73" height="30" rx="6" fill="#080b17" stroke="#212841"/>
+<text x="884.5" y="764" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#dde3f6" text-anchor="middle">Redo</text>
+<text x="1149" y="764" font-family="JetBrains Mono, monospace" font-size="12" font-weight="400" fill="#9aa3c4" text-anchor="end">Ctrl+F  Search</text>
+</svg>

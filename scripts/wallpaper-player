@@ -150,6 +150,7 @@ class Player:
         self.current = None
         self.pending = initial
         self.video = None
+        self.requested_pause = False
         self.sequence = 0
         self.selector = selectors.DefaultSelector()
         self.selector.register(sys.stdin, selectors.EVENT_READ)
@@ -196,7 +197,17 @@ class Player:
             self.video.kill()
             self.video.wait()
         self.video = None
+        self.requested_pause = False
         self.socket.unlink(missing_ok=True)
+
+    def set_paused(self, paused):
+        paused = paused is True
+        # Only policy edges write the pause property: ordinary config/model
+        # refreshes must not undo mpvpaper's own hidden-surface auto-pause.
+        if self.video is None or paused == getattr(self, "requested_pause", False):
+            return
+        ipc(self.socket, ["set_property", "pause", paused])
+        self.requested_pause = paused
 
     def snapshot(self):
         if not self.current:
@@ -220,6 +231,7 @@ class Player:
             emit(error="Wallpaper file is unavailable: " + config.get("source", ""))
             return
         if self.current and render_key(self.current) == render_key(config):
+            self.set_paused(config.get("paused", False))
             self.current = config
             return
         self.sequence += 1
@@ -261,6 +273,7 @@ class Player:
                 emit(error="The video wallpaper could not start; keeping the previous frame")
                 self.current = None
                 return
+            self.set_paused(config.get("paused", False))
             if snapshot:
                 emit(raiseOverlay=True, sequence=sequence)
                 self.wait("raised", sequence)

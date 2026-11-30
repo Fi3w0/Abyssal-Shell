@@ -11,7 +11,7 @@ ColumnLayout {
     spacing: 16
     SettingGroup {
         title: "Start when you sign in"
-        Label { text: "Choose installed apps. They will start the next time you sign in."; color: Theme.subtext; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Label { text: "Choose installed apps. They will start the next time you sign in."; color: Theme.subtext; font.pixelSize: Theme.captionSize; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 12
@@ -38,6 +38,6 @@ ColumnLayout {
                 ArchiveButton { text: "Remove"; onClicked: { const next = root.entries.slice(); next.splice(index, 1); Store.setAutostart(next); } }
             }
         }
-        Label { visible: root.entries.length === 0; text: "No additional apps selected."; color: Theme.subtext; font.pixelSize: 11 }
+        Label { visible: root.entries.length === 0; text: "No additional apps selected."; color: Theme.subtext; font.pixelSize: Theme.captionSize }
     }
 }

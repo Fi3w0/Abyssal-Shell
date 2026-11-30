@@ -5,11 +5,12 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import "../components"
 import "../services"
+import "../panels"
 
 // Open and pinned apps (wlr-foreign-toplevel, which TideWM provides).
 //   style "icons":  one icon per app, dots for its windows (a dock)
 //   style "titles": one button per window with its title (a taskbar)
-// Click focuses (cycles an app's windows), a pinned app without windows
+// Click focuses a single window or opens a chooser for a grouped app; a pinned app without windows
 // launches; middle click opens a new window; right click: pin, new, close.
 Item {
     id: root
@@ -89,7 +90,54 @@ Item {
         for (const e of entries) map[e.uid] = e
         return map
     }
-    onEntriesChanged: if (launching && entryByUid[launching] && entryByUid[launching].windows.length) launching = ""
+    onEntriesChanged: {
+        if (launching && entryByUid[launching] && entryByUid[launching].windows.length) launching = ""
+        if (previewUid && (!entryByUid[previewUid] || !entryByUid[previewUid].windows.length)) preview.visible = false
+    }
+    readonly property bool popupOpen: preview.visible || menu.visible
+    onPopupOpenChanged: if (ctx && ctx.setPopupOpen) ctx.setPopupOpen(popupOpen)
+    onCtxChanged: if (ctx && ctx.setPopupOpen) ctx.setPopupOpen(popupOpen)
+    Component.onDestruction: if (ctx && ctx.setPopupOpen) ctx.setPopupOpen(false)
+    property string previewUid: ""
+    property var previewButton: null
+    property string hoverUid: ""
+    property var hoverButton: null
+    property bool previewPinned: false
+    readonly property var previewItem: entryByUid[previewUid] || null
+    function showWindows(uid, item, interactive) {
+        if (!entryByUid[uid] || !entryByUid[uid].windows.length) return
+        dismissPreview.stop()
+        menu.visible = false
+        previewUid = uid
+        previewButton = item
+        previewPinned = interactive
+        preview.anchor.item = item
+        preview.visible = true
+    }
+    function chooseWindow(window) {
+        preview.visible = false
+        // Unmap the popup before activating, as the Alt+Tab switcher does.
+        Qt.callLater(() => { if (window) window.activate() })
+    }
+    Timer {
+        id: hoverPreview
+        interval: 350
+        onTriggered: if (root.hoverButton && root.hoverUid) root.showWindows(root.hoverUid, root.hoverButton, false)
+    }
+    Timer { id: dismissPreview; interval: 250; onTriggered: if (!root.previewPinned) preview.visible = false }
+    TaskWindows {
+        id: preview
+        objectName: "taskWindowsPopup"
+        windows: root.previewItem ? root.previewItem.windows : []
+        appName: root.previewItem && root.previewItem.entry ? root.previewItem.entry.name : (root.previewItem ? root.previewItem.key : "")
+        iconName: root.previewButton ? root.previewButton.iconName : ""
+        edge: root.ctx ? root.ctx.edge : "top"
+        interactive: root.previewPinned
+        onChosen: window => root.chooseWindow(window)
+        onCloseRequested: window => Qt.callLater(() => { if (window) window.close() })
+        onHovered: inside => { if (inside) dismissPreview.stop(); else if (!root.previewPinned) dismissPreview.restart() }
+        onVisibleChanged: if (!visible) { root.previewPinned = false; Qt.callLater(() => { if (!preview.visible) { root.previewUid = ""; root.previewButton = null } }) }
+    }
 
     ScriptModel {
         id: uidModel
@@ -110,6 +158,7 @@ Item {
             delegate: Item {
                 id: button
                 required property string modelData
+                objectName: "taskAppButton-" + modelData
                 readonly property var item: root.entryByUid[modelData] || ({ uid: modelData, key: modelData, entry: null, windows: [], pinned: false })
                 readonly property var entry: item.entry
                 readonly property var wins: item.windows
@@ -195,12 +244,19 @@ Item {
 
                 MouseArea {
                     id: area
+                    objectName: "taskAppArea-" + button.modelData
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                    onEntered: {
+                        if (button.wins.length) { root.hoverUid = button.modelData; root.hoverButton = button; hoverPreview.restart() }
+                    }
+                    onExited: { hoverPreview.stop(); root.hoverUid = ""; root.hoverButton = null; if (!root.previewPinned) dismissPreview.restart() }
                     onClicked: mouse => {
+                        hoverPreview.stop()
                         if (mouse.button === Qt.RightButton) {
+                            preview.visible = false
                             root.menuFor = button.item
                             menu.anchor.item = button
                             menu.visible = true
@@ -210,9 +266,12 @@ Item {
                             root.launch(button.modelData, button.entry)
                             return
                         }
-                        // Cycle through the app's windows.
-                        const i = button.wins.findIndex(w => w.activated)
-                        button.wins[(i + 1) % button.wins.length].activate()
+                        if (button.wins.length > 1) {
+                            root.showWindows(button.modelData, button, true)
+                        } else {
+                            preview.visible = false
+                            button.wins[0].activate()
+                        }
                     }
                 }
             }

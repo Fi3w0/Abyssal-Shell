@@ -1,0 +1,814 @@
+[
+  {
+    "id": "settings.backgroundStyle",
+    "page": "appLook",
+    "document": "settings",
+    "key": "backgroundStyle",
+    "title": "Background style",
+    "default": "theme",
+    "kind": "choice"
+  },
+  {
+    "id": "settings.windowOpacity",
+    "page": "appLook",
+    "document": "settings",
+    "key": "windowOpacity",
+    "title": "Window opacity",
+    "default": 100,
+    "kind": "slider"
+  },
+  {
+    "id": "settings.shafts",
+    "page": "appLook",
+    "document": "settings",
+    "key": "shafts",
+    "title": "Light shafts",
+    "default": 100,
+    "kind": "slider"
+  },
+  {
+    "id": "settings.snow",
+    "page": "appLook",
+    "document": "settings",
+    "key": "snow",
+    "title": "Marine snow",
+    "default": 80,
+    "kind": "slider"
+  },
+  {
+    "id": "settings.drift",
+    "page": "appLook",
+    "document": "settings",
+    "key": "drift",
+    "title": "Atmosphere drift",
+    "default": true,
+    "kind": "bool"
+  },
+  {
+    "id": "settings.reduceMotion",
+    "page": "appLook",
+    "document": "settings",
+    "key": "reduceMotion",
+    "title": "Reduce motion",
+    "default": false,
+    "kind": "bool"
+  },
+  {
+    "id": "settings.glass",
+    "page": "appLook",
+    "document": "settings",
+    "key": "glass",
+    "title": "Glass intensity",
+    "default": 3,
+    "kind": "slider"
+  },
+  {
+    "id": "settings.glowStrength",
+    "page": "appLook",
+    "document": "settings",
+    "key": "glowStrength",
+    "title": "Glow strength",
+    "default": 15,
+    "kind": "slider"
+  },
+  {
+    "id": "settings.selectionStyle",
+    "page": "appLook",
+    "document": "settings",
+    "key": "selectionStyle",
+    "title": "Navigation selection",
+    "default": "edge",
+    "kind": "choice"
+  },
+  {
+    "id": "settings.density",
+    "page": "appLook",
+    "document": "settings",
+    "key": "density",
+    "title": "Interface density",
+    "default": "normal",
+    "kind": "choice"
+  },
+  {
+    "id": "settings.font",
+    "page": "fonts",
+    "document": "settings",
+    "key": "font",
+    "title": "Interface font",
+    "default": "JetBrains Mono",
+    "kind": "choice"
+  },
+  {
+    "id": "settings.corners",
+    "page": "appLook",
+    "document": "settings",
+    "key": "corners",
+    "title": "Group corner brackets",
+    "default": true,
+    "kind": "bool"
+  },
+  {
+    "id": "settings.textScale",
+    "page": "fonts",
+    "document": "settings",
+    "key": "textScale",
+    "title": "Text size",
+    "default": 1,
+    "kind": "real"
+  },
+  {
+    "id": "settings.highContrast",
+    "page": "fonts",
+    "document": "settings",
+    "key": "highContrast",
+    "title": "High contrast",
+    "default": false,
+    "kind": "bool"
+  },
+  {
+    "id": "wallpaper.imageBackend",
+    "page": "wallpaper",
+    "document": "wallpaper",
+    "key": "imageBackend",
+    "title": "Image renderer",
+    "default": "auto",
+    "kind": "choice"
+  },
+  {
+    "id": "wallpaper.transitionPreset",
+    "page": "wallpaper",
+    "document": "wallpaper",
+    "key": "transitionPreset",
+    "title": "Wallpaper transition preset",
+    "default": "",
+    "kind": "choice"
+  },
+  {
+    "id": "wallpaper.transition",
+    "page": "wallpaper",
+    "document": "wallpaper",
+    "key": "transition",
+    "title": "Wallpaper transition",
+    "default": "fade",
+    "kind": "choice"
+  },
+  {
+    "id": "wallpaper.transitionDuration",
+    "page": "wallpaper",
+    "document": "wallpaper",
+    "key": "transitionDuration",
+    "title": "Wallpaper transition duration",
+    "default": 0.6,
+    "kind": "real"
+  },
+  {
+    "id": "updates.intervalMinutes",
+    "page": "updates",
+    "document": "updates",
+    "key": "intervalMinutes",
+    "title": "Check every (minutes)",
+    "default": 60,
+    "kind": "number"
+  },
+  {
+    "id": "updates.manager",
+    "page": "updates",
+    "document": "updates",
+    "key": "manager",
+    "title": "Package manager",
+    "default": "auto",
+    "kind": "choice"
+  },
+  {
+    "id": "updates.flatpak",
+    "page": "updates",
+    "document": "updates",
+    "key": "flatpak",
+    "title": "Flatpak updates",
+    "default": true,
+    "kind": "bool"
+  },
+  {
+    "id": "updates.includeAur",
+    "page": "updates",
+    "document": "updates",
+    "key": "includeAur",
+    "title": "Include AUR packages",
+    "default": true,
+    "kind": "bool"
+  },
+  {
+    "id": "updates.aurHelper",
+    "page": "updates",
+    "document": "updates",
+    "key": "aurHelper",
+    "title": "AUR helper",
+    "default": "auto",
+    "kind": "choice"
+  },
+  {
+    "id": "notifications.toastDuration",
+    "page": "notifications",
+    "document": "notifications",
+    "key": "toastDuration",
+    "title": "Notification duration",
+    "default": 4200,
+    "kind": "slider"
+  },
+  {
+    "id": "notifications.maxToasts",
+    "page": "notifications",
+    "document": "notifications",
+    "key": "maxToasts",
+    "title": "Maximum visible notifications",
+    "default": 5,
+    "kind": "number"
+  },
+  {
+    "id": "notifications.dnd",
+    "page": "notifications",
+    "document": "notifications",
+    "key": "dnd",
+    "title": "Do Not Disturb",
+    "default": false,
+    "kind": "bool"
+  },
+  {
+    "id": "idle.blank",
+    "page": "idle",
+    "document": "idle",
+    "key": "blank",
+    "title": "Blank screen after",
+    "default": 0,
+    "kind": "number"
+  },
+  {
+    "id": "idle.lock",
+    "page": "idle",
+    "document": "idle",
+    "key": "lock",
+    "title": "Lock screen after",
+    "default": 0,
+    "kind": "number"
+  },
+  {
+    "id": "profile.displayName",
+    "page": "account",
+    "document": "profile",
+    "key": "displayName",
+    "title": "Display name",
+    "default": "",
+    "kind": "text"
+  },
+  {
+    "id": "profile.avatar",
+    "page": "account",
+    "document": "profile",
+    "key": "avatar",
+    "title": "Account avatar",
+    "default": "",
+    "kind": "image"
+  },
+  {
+    "id": "theme.colors.crust",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.crust",
+    "title": "Crust colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour crust"
+  },
+  {
+    "id": "theme.colors.base",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.base",
+    "title": "Base colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour base"
+  },
+  {
+    "id": "theme.colors.surface0",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.surface0",
+    "title": "Surface0 colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour surface0"
+  },
+  {
+    "id": "theme.colors.surface1",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.surface1",
+    "title": "Surface1 colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour surface1"
+  },
+  {
+    "id": "theme.colors.overlay",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.overlay",
+    "title": "Overlay colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour overlay"
+  },
+  {
+    "id": "theme.colors.text",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.text",
+    "title": "Text colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour text"
+  },
+  {
+    "id": "theme.colors.subtext",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.subtext",
+    "title": "Subtext colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour subtext"
+  },
+  {
+    "id": "theme.colors.accent",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.accent",
+    "title": "Accent colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour accent"
+  },
+  {
+    "id": "theme.colors.cyan",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.cyan",
+    "title": "Cyan colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour cyan"
+  },
+  {
+    "id": "theme.colors.rose",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.rose",
+    "title": "Rose colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour rose"
+  },
+  {
+    "id": "theme.colors.warn",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.warn",
+    "title": "Warn colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour warn"
+  },
+  {
+    "id": "theme.colors.danger",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.danger",
+    "title": "Danger colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour danger"
+  },
+  {
+    "id": "theme.colors.success",
+    "page": "appearance",
+    "document": "theme",
+    "key": "colors.success",
+    "title": "Success colour",
+    "default": null,
+    "kind": "color",
+    "synonyms": "palette theme color colour success"
+  },
+  {
+    "id": "panel.size",
+    "page": "panels",
+    "document": "panel",
+    "key": "size",
+    "title": "Panel thickness",
+    "default": 36,
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel panel thickness"
+  },
+  {
+    "id": "panel.edge",
+    "page": "panels",
+    "document": "panel",
+    "key": "edge",
+    "title": "Panel screen edge",
+    "default": "top",
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel panel screen edge"
+  },
+  {
+    "id": "panel.width",
+    "page": "panels",
+    "document": "panel",
+    "key": "width",
+    "title": "Panel shape",
+    "default": "fill",
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel panel shape"
+  },
+  {
+    "id": "panel.look",
+    "page": "panels",
+    "document": "panel",
+    "key": "look",
+    "title": "Panel surface",
+    "default": "glass",
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel panel surface"
+  },
+  {
+    "id": "panel.floating",
+    "page": "panels",
+    "document": "panel",
+    "key": "floating",
+    "title": "Floating panel",
+    "default": true,
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel floating panel"
+  },
+  {
+    "id": "panel.align",
+    "page": "panels",
+    "document": "panel",
+    "key": "align",
+    "title": "Panel alignment",
+    "default": "center",
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel panel alignment"
+  },
+  {
+    "id": "panel.length",
+    "page": "panels",
+    "document": "panel",
+    "key": "length",
+    "title": "Panel length",
+    "default": 100,
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel panel length"
+  },
+  {
+    "id": "panel.visibility",
+    "page": "panels",
+    "document": "panel",
+    "key": "visibility",
+    "title": "Panel visibility",
+    "default": "always",
+    "kind": "context",
+    "synonyms": "bar dock taskbar panel panel visibility"
+  },
+  {
+    "id": "settings.monoFont",
+    "page": "fonts",
+    "document": "settings",
+    "key": "monoFont",
+    "title": "Monospace font",
+    "default": "JetBrains Mono",
+    "kind": "choice"
+  },
+  {
+    "id": "page.keybinds",
+    "page": "keybinds",
+    "document": "page",
+    "key": "keybinds",
+    "title": "Keyboard shortcuts",
+    "default": null,
+    "kind": "page",
+    "synonyms": "keys keybind hotkey binding command bash"
+  },
+  {
+    "id": "page.widgets",
+    "page": "widgets",
+    "document": "page",
+    "key": "widgets",
+    "title": "Panel widgets",
+    "default": null,
+    "kind": "page",
+    "synonyms": "widget clock tray spacer"
+  },
+  {
+    "id": "page.displays",
+    "page": "displays",
+    "document": "page",
+    "key": "displays",
+    "title": "Display arrangement",
+    "default": null,
+    "kind": "page",
+    "synonyms": "monitor screen resolution hz refresh scale"
+  },
+  {
+    "id": "page.sound",
+    "page": "sound",
+    "document": "page",
+    "key": "sound",
+    "title": "Sound devices and volume",
+    "default": null,
+    "kind": "page",
+    "synonyms": "audio speakers microphone mute"
+  },
+  {
+    "id": "page.defaults",
+    "page": "defaults",
+    "document": "page",
+    "key": "defaults",
+    "title": "Default applications",
+    "default": null,
+    "kind": "page",
+    "synonyms": "browser file manager open links files"
+  },
+  {
+    "id": "page.cursor",
+    "page": "cursor",
+    "document": "page",
+    "key": "cursor",
+    "title": "Cursor theme and size",
+    "default": null,
+    "kind": "page",
+    "synonyms": "pointer mouse cursor"
+  },
+  {
+    "id": "page.presets",
+    "page": "presets",
+    "document": "page",
+    "key": "presets",
+    "title": "Whole desktop presets",
+    "default": null,
+    "kind": "page",
+    "synonyms": "setup profile save load presets"
+  },
+  {
+    "id": "page.home",
+    "page": "home",
+    "document": "page",
+    "key": "home",
+    "title": "System status",
+    "default": null,
+    "kind": "page",
+    "synonyms": "about hardware backends version"
+  },
+  {
+    "id": "updates.onStartup",
+    "page": "updates",
+    "document": "updates",
+    "key": "onStartup",
+    "title": "Check at login",
+    "default": true
+  },
+  {
+    "id": "updates.afterTransactions",
+    "page": "updates",
+    "document": "updates",
+    "key": "afterTransactions",
+    "title": "Check after installs",
+    "default": true
+  },
+  {
+    "id": "sound.output",
+    "page": "sound",
+    "document": "sound",
+    "key": "output",
+    "title": "Output device",
+    "default": null,
+    "synonyms": "audio microphone speaker volume mute"
+  },
+  {
+    "id": "sound.outputVolume",
+    "page": "sound",
+    "document": "sound",
+    "key": "outputVolume",
+    "title": "Output volume",
+    "default": null,
+    "synonyms": "audio microphone speaker volume mute"
+  },
+  {
+    "id": "sound.outputMuted",
+    "page": "sound",
+    "document": "sound",
+    "key": "outputMuted",
+    "title": "Output mute",
+    "default": null,
+    "synonyms": "audio microphone speaker volume mute"
+  },
+  {
+    "id": "sound.input",
+    "page": "sound",
+    "document": "sound",
+    "key": "input",
+    "title": "Input device",
+    "default": null,
+    "synonyms": "audio microphone speaker volume mute"
+  },
+  {
+    "id": "sound.inputVolume",
+    "page": "sound",
+    "document": "sound",
+    "key": "inputVolume",
+    "title": "Input volume",
+    "default": null,
+    "synonyms": "audio microphone speaker volume mute"
+  },
+  {
+    "id": "sound.inputMuted",
+    "page": "sound",
+    "document": "sound",
+    "key": "inputMuted",
+    "title": "Input mute",
+    "default": null,
+    "synonyms": "audio microphone speaker volume mute"
+  },
+  {
+    "id": "appearance.theme",
+    "document": "appearance",
+    "page": "appearance",
+    "key": "theme",
+    "title": "Active colour theme",
+    "default": "abyssal-tide",
+    "synonyms": "colors palette theme"
+  },
+  {
+    "id": "appearance.fromWallpaper",
+    "document": "appearance",
+    "page": "appearance",
+    "key": "fromWallpaper",
+    "title": "Colours from wallpaper",
+    "default": false
+  },
+  {
+    "id": "notifications.osdPosition",
+    "document": "notifications",
+    "page": "notifications",
+    "key": "osdPosition",
+    "title": "Volume and keyboard popup position",
+    "default": "bottom",
+    "synonyms": "osd placement sound volume popup keyboard"
+  },
+  {
+    "id": "theme.shape",
+    "document": "theme",
+    "page": "appearance",
+    "key": "shape",
+    "title": "Shape",
+    "default": "pill"
+  },
+  {
+    "id": "theme.glass",
+    "document": "theme",
+    "page": "appearance",
+    "key": "glass",
+    "title": "Panel opacity",
+    "default": 0.72
+  },
+  {
+    "id": "theme.glassStrong",
+    "document": "theme",
+    "page": "appearance",
+    "key": "glassStrong",
+    "title": "Popup opacity",
+    "default": 0.88
+  },
+  {
+    "id": "theme.radius.popup",
+    "document": "theme",
+    "page": "appearance",
+    "key": "radius.popup",
+    "title": "Popup corners",
+    "default": 22
+  },
+  {
+    "id": "theme.radius.control",
+    "document": "theme",
+    "page": "appearance",
+    "key": "radius.control",
+    "title": "Control corners",
+    "default": 16
+  },
+  {
+    "id": "appearance.mono",
+    "document": "appearance",
+    "page": "appearance",
+    "key": "mono",
+    "title": "Monochrome icons",
+    "default": false
+  },
+  {
+    "id": "settings.backgroundTop",
+    "document": "settings",
+    "page": "appLook",
+    "key": "backgroundTop",
+    "title": "Custom gradient top",
+    "default": null,
+    "synonyms": "background color gradient wallpaper"
+  },
+  {
+    "id": "settings.backgroundBottom",
+    "document": "settings",
+    "page": "appLook",
+    "key": "backgroundBottom",
+    "title": "Custom gradient bottom",
+    "default": null,
+    "synonyms": "background color gradient wallpaper"
+  },
+  {
+    "id": "default.Browser",
+    "document": "page",
+    "page": "defaults",
+    "key": "Browser",
+    "title": "Default browser",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "default.File manager",
+    "document": "page",
+    "page": "defaults",
+    "key": "File manager",
+    "title": "Default file manager",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "default.Text editor",
+    "document": "page",
+    "page": "defaults",
+    "key": "Text editor",
+    "title": "Default text editor",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "default.Images",
+    "document": "page",
+    "page": "defaults",
+    "key": "Images",
+    "title": "Default images",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "default.Video",
+    "document": "page",
+    "page": "defaults",
+    "key": "Video",
+    "title": "Default video",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "default.Music",
+    "document": "page",
+    "page": "defaults",
+    "key": "Music",
+    "title": "Default music",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "default.PDF",
+    "document": "page",
+    "page": "defaults",
+    "key": "PDF",
+    "title": "Default pdf",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "default.Email",
+    "document": "page",
+    "page": "defaults",
+    "key": "Email",
+    "title": "Default email",
+    "default": null,
+    "synonyms": "applications mime open files links"
+  },
+  {
+    "id": "page.rules",
+    "document": "page",
+    "page": "rules",
+    "key": "rules",
+    "title": "Window rules",
+    "default": null,
+    "synonyms": "application conditions match title opacity glass float placement"
+  }
+]

@@ -19,6 +19,7 @@ SettingGroup {
         Field {
             required property var modelData
             objectName: modelData.key
+            settingId: root.documentId + "." + modelData.key
             title: modelData.title
             hint: modelData.hint || ""
             kind: modelData.kind || "text"

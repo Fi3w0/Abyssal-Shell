@@ -55,8 +55,8 @@ ColumnLayout {
                             }
                             Rectangle { x: parent.width * 0.18; y: 10; width: parent.width * 0.64; height: 14; radius: 3; color: Theme.glass; border.color: Theme.edge }
                         }
-                        Label { text: card.modelData.label; color: card.checked ? Theme.glow : Theme.text; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Label { text: card.modelData.hint; color: Theme.subtext; font.pixelSize: 9; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: card.modelData.label; color: card.checked ? Theme.glow : Theme.text; font.pixelSize: Theme.captionSize; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: card.modelData.hint; color: Theme.subtext; font.pixelSize: 9 * Theme.textScale; Layout.fillWidth: true; elide: Text.ElideRight }
                     }
                     Keys.onRightPressed: nextItemInFocusChain().forceActiveFocus()
                     Keys.onLeftPressed: nextItemInFocusChain(false).forceActiveFocus()
@@ -82,12 +82,13 @@ ColumnLayout {
             visible: Theme.setting("backgroundStyle", "theme") === "wallpaper"
             text: "Uses an image wallpaper from the first detected output. Video wallpapers use the theme gradient."
             color: Theme.subtext
-            font.pixelSize: 10
+            font.pixelSize: Theme.captionSize
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
             Layout.topMargin: 8
         }
         Field {
+            settingId: "settings.windowOpacity"
             title: "window opacity"
             hint: "Lets your desktop show through the water."
             kind: "slider"; minimum: 40; maximum: 100; unit: "%"
@@ -157,7 +158,7 @@ ColumnLayout {
             onClicked: Store.setValue("theme:" + Theme.themeId, "settingsLook", JSON.parse(Store.text("settings")))
         }
         Item { Layout.fillWidth: true }
-        Label { text: "^, this app · ^F search"; color: Theme.subtext; font.pixelSize: 10 }
+        Label { text: "^, this app · ^F search"; color: Theme.subtext; font.pixelSize: Theme.captionSize }
     }
     Item { Layout.preferredHeight: 16 }
 }

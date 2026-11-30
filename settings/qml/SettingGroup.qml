@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Control {
     id: root
     property string title: ""
+    property Component headerAccessory
     property string configSection: ""
     default property alias rows: body.data
     padding: 14 * Theme.density
@@ -34,8 +35,9 @@ Control {
             visible: root.title !== ""
             Layout.fillWidth: true
             spacing: 10
-            Label { text: root.title.toUpperCase(); color: Theme.glow; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.5 }
+            Label { text: root.title.toUpperCase(); color: Theme.glow; font.pixelSize: Theme.captionSize; font.bold: true; font.letterSpacing: 1.5 }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.edge }
+            Loader { sourceComponent: root.headerAccessory; visible: !!root.headerAccessory }
 
         }
         ColumnLayout {

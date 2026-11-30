@@ -4,6 +4,13 @@ import QtQuick.Layouts
 
 Control {
     id: root
+    property string settingId: ""
+    property int revision: 0
+    readonly property bool modified: { revision; return !!settingId && Store.settingModified(settingId); }
+    Connections { target: Store; function onChanged() { root.revision++; } }
+    function reveal() { if (settingId && Navigation.target === settingId) { root.forceActiveFocus(); Navigation.reveal(root); } }
+    Component.onCompleted: Qt.callLater(reveal)
+    Connections { target: Navigation; function onTargetChanged() { Qt.callLater(root.reveal); } }
     property string title
     property string hint: ""
     property string kind: "text"
@@ -29,8 +36,9 @@ Control {
             Layout.minimumWidth: 0
             Layout.preferredWidth: root.width * 0.45
             spacing: 4
-            Label { text: root.title; color: Theme.text; font.pixelSize: 12; font.weight: Font.Medium; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            Label { visible: root.hint !== ""; text: root.hint; color: Theme.subtext; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Label { text: root.title; color: Theme.text; font.pixelSize: Theme.bodySize; font.weight: Font.Medium; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            ArchiveButton { objectName: "revertSetting"; visible: root.modified; text: "Revert this change"; onClicked: Store.revertSetting(root.settingId) }
+            Label { visible: root.hint !== ""; text: root.hint; color: Theme.subtext; font.pixelSize: Theme.captionSize; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         }
         Loader {
             Layout.fillWidth: parent.columns === 1
@@ -40,7 +48,7 @@ Control {
             sourceComponent: ({bool: toggle, number: number, choice: choice, real: realNumber, slider: slider, engine: enginePicker, presets: presets, layouts: layouts})[root.kind] || input
         }
     }
-    background: Rectangle { color: "transparent"; Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.edge } }
+    background: Rectangle { color: root.settingId && Navigation.target === root.settingId ? Theme.glowSoft : "transparent"; border.color: root.settingId && Navigation.target === root.settingId ? Theme.glowEdge : "transparent"; radius: Theme.radius; Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.edge } }
     Component { id: toggle; ArchiveSwitch { objectName: "switch"; Accessible.name: root.title; Accessible.description: root.hint; checked: !!root.value; onToggled: root.edited(checked) } }
     Component { id: number; ArchiveSpinBox { objectName: "stepper"; from: root.minimum; to: root.maximum; value: Number(root.value) || 0; editable: true; Accessible.name: root.title; Accessible.description: root.hint; onValueModified: root.edited(value) } }
     Component {
@@ -57,6 +65,7 @@ Control {
     Component {
         id: realNumber
         ArchiveTextField {
+            objectName: "realValue"
             text: String(root.value); Accessible.name: root.title; Accessible.description: root.hint
             validator: DoubleValidator { bottom: root.minimum; top: root.maximum; notation: DoubleValidator.StandardNotation; locale: "C" }
             onEditingFinished: if (acceptableInput) root.edited(Number(text))
@@ -67,7 +76,17 @@ Control {
         RowLayout {
             spacing: 10
             ArchiveSlider { id: range; objectName: "slider"; Layout.fillWidth: true; from: root.minimum; to: root.maximum; stepSize: root.step; value: Number(root.value) || 0; Accessible.name: root.title; Accessible.description: root.hint; onMoved: root.edited(value) }
-            Label { text: Number(range.value.toFixed(root.step < 1 ? 1 : 0)) + root.unit; color: Theme.glow; font.pixelSize: 11; font.bold: true; Layout.preferredWidth: Math.max(46, implicitWidth); horizontalAlignment: Text.AlignRight }
+            ArchiveTextField {
+                Layout.preferredWidth: 72
+                text: String(Number(range.value.toFixed(root.step < 1 ? 2 : 0)))
+                objectName: "numericValue"
+                Accessible.name: root.title + " numeric value"
+                validator: DoubleValidator { bottom: root.minimum; top: root.maximum; notation: DoubleValidator.StandardNotation; locale: "C" }
+                onEditingFinished: if (acceptableInput) root.edited(Number(text))
+                ToolTip.visible: activeFocus && !acceptableInput
+                ToolTip.text: "Enter a value from " + root.minimum + " to " + root.maximum
+            }
+            Label { text: root.unit; color: Theme.subtext; visible: !!text }
         }
     }
     Component { id: enginePicker; EnginePicker { value: root.value; onSelected: next => root.edited(next) } }

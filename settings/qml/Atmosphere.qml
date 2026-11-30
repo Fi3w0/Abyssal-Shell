@@ -6,7 +6,7 @@ Item {
     property bool active: true
     property bool exposed: true
     property bool resting: false
-    readonly property string style: Theme.setting("backgroundStyle", "theme")
+    readonly property string style: Theme.highContrast ? "solid" : Theme.setting("backgroundStyle", "theme")
     readonly property real shafts: Theme.setting("shafts", 100) / 100
     readonly property real snow: Theme.setting("snow", 80) / 100
     readonly property bool animate: exposed && !resting && !Theme.reduceMotion && Theme.setting("drift", true)

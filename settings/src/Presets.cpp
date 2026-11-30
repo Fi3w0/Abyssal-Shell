@@ -31,6 +31,7 @@ QString ConfigStore::editableTheme() {
 }
 
 bool ConfigStore::setThemeColor(QString key, QString color) {
+  Edit edit(*this, "Change theme colour");
   if (!roles.contains(key) || !QColor(color).isValid() ||
       QColor(color).alpha() != 255) {
     report("Choose an opaque colour in #RRGGBB format.");
@@ -46,6 +47,7 @@ bool ConfigStore::setThemeColor(QString key, QString color) {
 }
 
 bool ConfigStore::setThemeOption(QString key, QVariant value) {
+  Edit edit(*this, "Change theme option");
   if (!QStringList{"shape", "glass", "glassStrong", "radius.popup",
                    "radius.control"}
            .contains(key))
@@ -86,6 +88,7 @@ QString ConfigStore::createPreset(QString kind, QString name,
        m_home + "/abyssal/" + directory + "/" + id + ".json");
   setText(prefix + id, QString::fromUtf8(QJsonDocument(data).toJson()));
   if (kind == "theme") {
+    m_docs[prefix + id].valueBaseline = m_docs[prefix + id].draft;
     setValue("appearance", "theme", id);
     setValue("appearance", "fromWallpaper", false);
   }
@@ -94,6 +97,7 @@ QString ConfigStore::createPreset(QString kind, QString name,
 }
 
 QString ConfigStore::saveTheme(QString name) {
+  Edit edit(*this, "Save theme preset");
   const auto id = activeThemeId();
   if (!m_docs.contains("theme:" + id))
     return {};
@@ -122,6 +126,7 @@ QVariantList ConfigStore::panelPresets() const {
 }
 
 QString ConfigStore::savePanelPreset(QString name) {
+  Edit edit(*this, "Save panel preset");
   const auto data = json(m_docs.value("layout"));
   QString error;
   if (!validLayout(data, error)) {
@@ -134,6 +139,7 @@ QString ConfigStore::savePanelPreset(QString name) {
 }
 
 bool ConfigStore::loadPanelPreset(QString id) {
+  Edit edit(*this, "Load panel preset");
   if (!m_docs.contains("panel-preset:" + id))
     return false;
   const auto layout = json(m_docs["panel-preset:" + id])["layout"].toObject();
@@ -269,6 +275,7 @@ bool ConfigStore::validLayout(const QJsonObject &data, QString &error) {
 }
 
 QString ConfigStore::importPreset(QString kind, QUrl url) {
+  Edit edit(*this, "Import preset");
   if ((kind != "theme" && kind != "panels") || !url.isLocalFile()) {
     report("Choose a local theme or panel preset file.");
     return {};

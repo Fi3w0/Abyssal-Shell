@@ -98,6 +98,12 @@ Singleton {
         focusOrder = next
     }
 
+    // `tidectl subscribe` ends when TideWM restarts or its socket goes away.
+    // Reconnect quickly after a normal run; back off to a minute when it
+    // keeps failing (a missing tidectl must not become a 4-process/2 s loop).
+    property int retryDelay: 2000
+    property double subscriberStarted: 0
+
     // ── Event stream ────────────────────────────────────────────────────
     Process {
         id: subscriber
@@ -105,6 +111,7 @@ Singleton {
         running: true
         stdout: SplitParser {
             onRead: line => {
+                root.retryDelay = 2000
                 try {
                     const ev = JSON.parse(line)
                     if (ev.event === "focus-changed" && ev.data) root.remember(ev.data.window_id)
@@ -118,8 +125,16 @@ Singleton {
                 refreshDebounce.restart()
             }
         }
-        // TideWM restarted or the socket went away: retry quietly.
-        onExited: retry.start()
+        onRunningChanged: if (running) root.subscriberStarted = Date.now()
+        // TideWM restarted or the socket went away: retry, with backoff.
+        onExited: {
+            const uptime = root.subscriberStarted > 0 ? Date.now() - root.subscriberStarted : 0
+            root.subscriberStarted = 0
+            if (uptime > 10000) root.retryDelay = 2000
+            retry.interval = root.retryDelay
+            retry.start()
+            root.retryDelay = Math.min(root.retryDelay * 2, 60000)
+        }
     }
     Timer { id: retry; interval: 2000; onTriggered: { subscriber.running = true; root.refresh(); layoutQuery.running = true } }
 

@@ -1,0 +1,389 @@
+[
+  {
+    "key": "app_id",
+    "title": "Application ID",
+    "kind": "text",
+    "group": "Match",
+    "criterion": true
+  },
+  {
+    "key": "title",
+    "title": "Title contains",
+    "kind": "text",
+    "group": "Match",
+    "criterion": true
+  },
+  {
+    "key": "initial_class",
+    "title": "Initial application ID",
+    "kind": "text",
+    "group": "Match",
+    "criterion": true,
+    "advanced": true
+  },
+  {
+    "key": "initial_title",
+    "title": "Initial title contains",
+    "kind": "text",
+    "group": "Match",
+    "criterion": true,
+    "advanced": true
+  },
+  {
+    "key": "xwayland",
+    "title": "X11 window",
+    "kind": "bool",
+    "group": "Match",
+    "criterion": true,
+    "advanced": true
+  },
+  {
+    "key": "urgent",
+    "title": "Urgent window",
+    "kind": "bool",
+    "group": "Match",
+    "criterion": true,
+    "advanced": true
+  },
+  {
+    "key": "at_startup",
+    "title": "Opened at session startup",
+    "kind": "bool",
+    "group": "Match",
+    "criterion": true,
+    "advanced": true
+  },
+  {
+    "key": "pid",
+    "title": "Process ID",
+    "kind": "number",
+    "group": "Match",
+    "criterion": true,
+    "advanced": true,
+    "min": 1,
+    "max": 2147483647
+  },
+  {
+    "key": "on_workspace",
+    "title": "Current workspace",
+    "kind": "number",
+    "group": "Match",
+    "criterion": true,
+    "advanced": true,
+    "min": 0,
+    "max": 2147483647
+  },
+  {
+    "key": "workspace",
+    "title": "Open on workspace",
+    "kind": "number",
+    "group": "Placement",
+    "min": 0,
+    "max": 2147483647,
+    "placement": true
+  },
+  {
+    "key": "min_width",
+    "title": "Minimum width",
+    "kind": "number",
+    "group": "Placement",
+    "min": 1,
+    "max": 2147483647,
+    "placement": false
+  },
+  {
+    "key": "max_width",
+    "title": "Maximum width",
+    "kind": "number",
+    "group": "Placement",
+    "min": 1,
+    "max": 2147483647,
+    "placement": false
+  },
+  {
+    "key": "min_height",
+    "title": "Minimum height",
+    "kind": "number",
+    "group": "Placement",
+    "min": 1,
+    "max": 2147483647,
+    "placement": false
+  },
+  {
+    "key": "max_height",
+    "title": "Maximum height",
+    "kind": "number",
+    "group": "Placement",
+    "min": 1,
+    "max": 2147483647,
+    "placement": false
+  },
+  {
+    "key": "output",
+    "title": "Open on display",
+    "kind": "text",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "pin_output",
+    "title": "Keep on display",
+    "kind": "text",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "size",
+    "title": "Opening size",
+    "kind": "text",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "position",
+    "title": "Opening position",
+    "kind": "text",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "float",
+    "title": "Open floating",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "tile",
+    "title": "Force tiling",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "pin",
+    "title": "Pin window",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "maximize",
+    "title": "Open maximized",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "fullscreen",
+    "title": "Open fullscreen",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "no_focus",
+    "title": "Open without taking focus",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "persistent_size",
+    "title": "Remember floating size",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "pseudo_tile",
+    "title": "Pseudo tiling",
+    "kind": "bool",
+    "group": "Placement",
+    "placement": true
+  },
+  {
+    "key": "opacity",
+    "title": "Opacity",
+    "kind": "real",
+    "group": "Appearance",
+    "min": 0,
+    "max": 1,
+    "default": 1
+  },
+  {
+    "key": "active_opacity",
+    "title": "Focused opacity",
+    "kind": "real",
+    "group": "Appearance",
+    "min": 0,
+    "max": 1,
+    "default": 1
+  },
+  {
+    "key": "inactive_opacity",
+    "title": "Unfocused opacity",
+    "kind": "real",
+    "group": "Appearance",
+    "min": 0,
+    "max": 1,
+    "default": 1
+  },
+  {
+    "key": "fullscreen_opacity",
+    "title": "Fullscreen opacity",
+    "kind": "real",
+    "group": "Appearance",
+    "min": 0,
+    "max": 1,
+    "default": 1
+  },
+  {
+    "key": "glass",
+    "title": "Glass treatment",
+    "kind": "choice",
+    "group": "Appearance",
+    "choices": [
+      {
+        "value": "water",
+        "label": "Water"
+      },
+      {
+        "value": "frost",
+        "label": "Frost"
+      },
+      {
+        "value": "none",
+        "label": "None"
+      }
+    ],
+    "default": "none"
+  },
+  {
+    "key": "shadow",
+    "title": "Shadow",
+    "kind": "choice",
+    "group": "Appearance",
+    "choices": [
+      {
+        "value": "on",
+        "label": "On"
+      },
+      {
+        "value": "off",
+        "label": "Off"
+      }
+    ],
+    "default": "on"
+  },
+  {
+    "key": "border",
+    "title": "Border",
+    "kind": "choice",
+    "group": "Appearance",
+    "choices": [
+      {
+        "value": "on",
+        "label": "On"
+      },
+      {
+        "value": "off",
+        "label": "Off"
+      }
+    ],
+    "default": "on"
+  },
+  {
+    "key": "rounding",
+    "title": "Corner radius",
+    "kind": "real",
+    "group": "Appearance",
+    "min": 0,
+    "max": 1000,
+    "default": 12
+  },
+  {
+    "key": "clip_to_geometry",
+    "title": "Clip to window geometry",
+    "kind": "bool",
+    "group": "Appearance"
+  },
+  {
+    "key": "block_capture",
+    "title": "Hide from window capture",
+    "kind": "bool",
+    "group": "Behaviour"
+  },
+  {
+    "key": "swallow",
+    "title": "Swallow child windows",
+    "kind": "bool",
+    "group": "Behaviour"
+  },
+  {
+    "key": "snap",
+    "title": "Allow snapping",
+    "kind": "bool",
+    "group": "Behaviour"
+  },
+  {
+    "key": "sway",
+    "title": "Floating sway",
+    "kind": "bool",
+    "group": "Behaviour"
+  },
+  {
+    "key": "depth",
+    "title": "Automatic depth",
+    "kind": "bool",
+    "group": "Behaviour"
+  },
+  {
+    "key": "viscosity",
+    "title": "Move damping",
+    "kind": "real",
+    "group": "Behaviour",
+    "min": 0,
+    "max": 4,
+    "default": 1
+  },
+  {
+    "key": "weight",
+    "title": "Floating weight",
+    "kind": "real",
+    "group": "Behaviour",
+    "min": 0,
+    "max": 1,
+    "default": 1
+  },
+  {
+    "key": "scroll_factor",
+    "title": "Scroll multiplier",
+    "kind": "real",
+    "group": "Behaviour",
+    "min": 0,
+    "max": 100,
+    "default": 1
+  },
+  {
+    "key": "float_physics",
+    "title": "Floating physics",
+    "kind": "choice",
+    "group": "Behaviour",
+    "choices": [
+      {
+        "value": "off",
+        "label": "Off"
+      },
+      {
+        "value": "light",
+        "label": "Light"
+      },
+      {
+        "value": "full",
+        "label": "Full"
+      }
+    ],
+    "default": "off"
+  }
+]

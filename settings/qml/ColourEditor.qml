@@ -36,7 +36,7 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        Label { text: "H"; color: Theme.subtext; font.pixelSize: 10 }
+        Label { text: "H"; color: Theme.subtext; font.pixelSize: Theme.captionSize }
         ArchiveSlider {
             objectName: "colourHue"
             Layout.fillWidth: true; from: 0; to: 1; value: root.hue; stepSize: .001
@@ -56,16 +56,16 @@ ColumnLayout {
                 }
             }
         }
-        Label { text: Math.round(root.hue*360) + "°"; color: Theme.subtext; font.pixelSize: 10; Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight }
+        Label { text: Math.round(root.hue*360) + "°"; color: Theme.subtext; font.pixelSize: Theme.captionSize; Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight }
     }
     Repeater {
         model: [{title:"S", name:"Saturation", value:root.saturation}, {title:"V", name:"Brightness", value:root.brightness}]
         RowLayout {
             required property var modelData
             Layout.fillWidth: true
-            Label { text: modelData.title; color: Theme.subtext; font.pixelSize: 10 }
+            Label { text: modelData.title; color: Theme.subtext; font.pixelSize: Theme.captionSize }
             ArchiveSlider { objectName: "colour" + modelData.name; Layout.fillWidth: true; from: 0; to: 1; stepSize: .001; value: modelData.value; Accessible.name: "Colour " + modelData.name; onMoved: root.update(root.hue, modelData.title === "S" ? value : root.saturation, modelData.title === "V" ? value : root.brightness) }
-            Label { text: Math.round(modelData.value*100) + "%"; color: Theme.subtext; font.pixelSize: 10; Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight }
+            Label { text: Math.round(modelData.value*100) + "%"; color: Theme.subtext; font.pixelSize: Theme.captionSize; Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight }
         }
     }
     RowLayout {
@@ -82,6 +82,6 @@ ColumnLayout {
             validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}/ }
             onEditingFinished: { if (acceptableInput) root.edited(Qt.color(text)); }
         }
-        Label { text: "RGB " + Math.round(root.valueColor.r*255) + " / " + Math.round(root.valueColor.g*255) + " / " + Math.round(root.valueColor.b*255); color: Theme.subtext; font.pixelSize: 9 }
+        Label { text: "RGB " + Math.round(root.valueColor.r*255) + " / " + Math.round(root.valueColor.g*255) + " / " + Math.round(root.valueColor.b*255); color: Theme.subtext; font.pixelSize: 9 * Theme.textScale }
     }
 }

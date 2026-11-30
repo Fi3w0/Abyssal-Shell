@@ -25,6 +25,23 @@ static QString code(QString line) {
   }
   return line.trimmed();
 }
+static QString structure(QString text) {
+  QChar quote;
+  bool escaped = false;
+  for (auto &ch : text) {
+    const auto original = ch;
+    if (!quote.isNull()) {
+      ch = ' ';
+      if (escaped) escaped = false;
+      else if (original == '\\') escaped = true;
+      else if (original == quote) quote = {};
+    } else if (original == '"' || original == '\'') {
+      quote = original;
+      ch = ' ';
+    }
+  }
+  return text;
+}
 Scan scan(const QString &source) {
   Scan result;
   QStringList scope;
@@ -36,14 +53,15 @@ Scan scan(const QString &source) {
   int opaqueDepth = 0;
   for (int i = 0; i < lines.size(); ++i) {
     const auto text = code(lines[i]);
+    const auto shape = structure(text);
     // Lua/custom multiline expressions stay opaque: braces inside cannot make
     // subsequent values appear to be top-level assignments.
     if (opaqueDepth) {
-      opaqueDepth += text.count('{') - text.count('}');
+      opaqueDepth += shape.count('{') - shape.count('}');
       continue;
     }
-    if (text.contains("{{")) {
-      opaqueDepth = text.count('{') - text.count('}');
+    if (shape.contains("{{")) {
+      opaqueDepth = shape.count('{') - shape.count('}');
       continue;
     }
     if (text == "}") {

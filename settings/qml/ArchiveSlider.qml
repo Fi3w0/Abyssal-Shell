@@ -3,6 +3,7 @@ import QtQuick.Controls as C
 
 C.Slider {
     id: control
+    wheelEnabled: false
     implicitWidth: 180
     implicitHeight: 28 * Theme.density
     live: true

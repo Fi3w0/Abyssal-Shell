@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
   parser.addHelpOption();
   parser.addOption({"shell-root", "Abyssal Shell directory", "path",
                     QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/quickshell/abyssal"});
-  parser.addOption({"page", "Initial settings section", "name", "appearance"});
+  parser.addOption({"page", "Initial settings section", "name", "home"});
   parser.addOption({"capture", "Save a UI capture for testing", "path"});
   parser.addOption(
       {"quit-after", "Quit after N milliseconds (testing)", "milliseconds"});

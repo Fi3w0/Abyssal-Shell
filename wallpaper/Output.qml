@@ -9,6 +9,7 @@ Scope {
     required property var modelData
     readonly property var screen: Quickshell.screens.find(s => s.name === modelData.output)
     property bool initialized: false
+    property bool alive: true
     property string nativeSource: ""
     property string nativeFit: "crop"
     property int nativeSequence: 0
@@ -65,7 +66,12 @@ Scope {
                 if (message.error) console.warn("abyssal wallpaper:", message.error)
             } catch (e) { console.warn("abyssal wallpaper message:", e) }
         }}
+        // The worker normally lives as long as this delegate. If it crashes,
+        // that monitor would otherwise keep a dead wallpaper until reload.
+        onExited: if (root.alive) workerRestart.start()
     }
+    Timer { id: workerRestart; interval: 3000; onTriggered: if (!worker.running) worker.running = true }
+    Component.onDestruction: root.alive = false
     Timer { id: nativeReady; interval: 32; onTriggered: root.acknowledge("nativeReady", root.nativeSequence) }
     Timer { id: remap; interval: 1; onTriggered: { root.overlaySuppressed = false; overlayReady.restart() } }
     Timer { id: overlayReady; interval: 32; onTriggered: if (!root.overlaySuppressed) root.acknowledge(root.overlayEvent, root.overlaySequence) }

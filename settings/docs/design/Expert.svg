@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760"><rect width="1200" height="760" rx="12" fill="#100f1c"/>
+<text x="30" y="37" font-family="JetBrains Mono, monospace" font-size="12" font-weight="normal" fill="#aaa4bf">EXPERT / CONFIG FILES</text>
+<text x="30" y="78" font-family="JetBrains Mono, monospace" font-size="25" font-weight="bold" fill="#d9d6e7">Find the setting. Keep the context.</text>
+<text x="30" y="105" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#aaa4bf">Search your config files, jump to a result, then edit in place.</text>
+<rect x="24" y="128" width="1152" height="47" rx="6" fill="#191626" stroke="#3b324e"/>
+<text x="42" y="157" font-family="JetBrains Mono, monospace" font-size="14" font-weight="normal" fill="#aaa4bf">Search files or content…</text>
+<text x="1005" y="156" font-family="JetBrains Mono, monospace" font-size="12" font-weight="normal" fill="#aaa4bf">Ctrl+Shift+F</text>
+<rect x="24" y="190" width="286" height="503" rx="6" fill="#171422" stroke="#322a40"/>
+<text x="40" y="219" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">FILES</text>
+<rect x="33" y="236" width="268" height="59" rx="6" fill="#34273f" stroke="#8365a8"/>
+<rect x="33" y="236" width="3" height="59" rx="0" fill="#c8a5f0"/>
+<text x="47" y="259" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#dec9f7">TideWM</text>
+<text x="47" y="280" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">config.wave</text>
+<text x="47" y="325" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">Panels</text>
+<text x="47" y="346" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">layout.json</text>
+<text x="280" y="327" font-family="JetBrains Mono, monospace" font-size="16" font-weight="normal" fill="#e2b875">•</text>
+<text x="47" y="391" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">Appearance</text>
+<text x="47" y="412" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">appearance.json</text>
+<text x="47" y="457" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">Keyboard &amp; motion</text>
+<text x="47" y="478" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">settings.wave</text>
+<text x="47" y="523" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">Notifications</text>
+<text x="47" y="544" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">notifications.json</text>
+<text x="47" y="589" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">Abyssal Tide</text>
+<text x="47" y="610" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">theme · read only</text>
+<text x="40" y="675" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">Known files · includes + themes</text>
+<rect x="324" y="190" width="852" height="503" rx="6" fill="#12111d" stroke="#322a40"/>
+<text x="342" y="218" font-family="JetBrains Mono, monospace" font-size="14" font-weight="bold" fill="#d9d6e7">config.wave</text>
+<text x="1010" y="218" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#e2b875">Unsaved draft</text>
+<text x="342" y="244" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">~/.config/tidewm/config.wave</text>
+<rect x="338" y="260" width="510" height="34" rx="6" fill="#211b2e" stroke="#4b3c60"/>
+<text x="350" y="282" font-family="JetBrains Mono, monospace" font-size="12" font-weight="normal" fill="#d9d6e7">Find in this file:  gaps</text>
+<text x="866" y="282" font-family="JetBrains Mono, monospace" font-size="12" font-weight="normal" fill="#c8a5f0">1 of 3</text>
+<rect x="943" y="260" width="38" height="34" rx="6" fill="#211b2e"/>
+<text x="954" y="282" font-family="JetBrains Mono, monospace" font-size="16" font-weight="normal" fill="#d9d6e7">↑</text>
+<rect x="988" y="260" width="38" height="34" rx="6" fill="#211b2e"/>
+<text x="999" y="282" font-family="JetBrains Mono, monospace" font-size="16" font-weight="normal" fill="#d9d6e7">↓</text>
+<rect x="1038" y="260" width="123" height="34" rx="6" fill="#34273f" stroke="#8365a8"/>
+<text x="1052" y="282" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#dec9f7">Wrap lines</text>
+<text x="346" y="326" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">1</text>
+<text x="389" y="326" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#90869e"># TideWM · appearance</text>
+<rect x="376" y="334" width="772" height="25" rx="0" fill="#2e223c"/>
+<text x="346" y="351" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">2</text>
+<text x="389" y="351" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">gaps = 8</text>
+<text x="346" y="376" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">3</text>
+<text x="389" y="376" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">border_width = 2</text>
+<text x="346" y="401" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">4</text>
+<text x="389" y="401" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">corner_radius = 12</text>
+<text x="346" y="426" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">5</text>
+<text x="389" y="426" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7"></text>
+<text x="346" y="451" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">6</text>
+<text x="389" y="451" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">scroll {</text>
+<text x="346" y="476" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">7</text>
+<text x="389" y="476" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">    tile_proportion = 0.90</text>
+<text x="346" y="501" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">8</text>
+<text x="389" y="501" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">    center_focused = always</text>
+<text x="346" y="526" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">9</text>
+<text x="389" y="526" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">}</text>
+<text x="346" y="551" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">10</text>
+<text x="389" y="551" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7"></text>
+<text x="346" y="576" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">11</text>
+<text x="389" y="576" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#90869e"># Existing comments stay with their settings.</text>
+<text x="346" y="601" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#777086">12</text>
+<text x="389" y="601" font-family="JetBrains Mono, monospace" font-size="13" font-weight="normal" fill="#d9d6e7">include &quot;settings.wave&quot;</text>
+<rect x="1162" y="308" width="5" height="283" rx="2" fill="#292335"/>
+<rect x="1162" y="312" width="5" height="96" rx="2" fill="#8365a8"/>
+<rect x="384" y="638" width="767" height="5" rx="2" fill="#292335"/>
+<rect x="384" y="638" width="369" height="5" rx="2" fill="#8365a8"/>
+<text x="342" y="676" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">Ln 2, Col 1</text>
+<text x="670" y="676" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#aaa4bf">Ctrl+F Find · F3 Next · Ctrl+G Go to line</text>
+<text x="30" y="726" font-family="JetBrains Mono, monospace" font-size="12" font-weight="normal" fill="#aaa4bf">Edits stay in your draft. Save changes validates and creates a backup.</text>
+<rect x="1014" y="706" width="161" height="36" rx="6" fill="#c8a5f0"/>
+<text x="1034" y="729" font-family="JetBrains Mono, monospace" font-size="12" font-weight="normal" fill="#100f1c">Save changes</text>
+</svg>

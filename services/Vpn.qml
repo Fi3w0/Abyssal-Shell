@@ -20,6 +20,10 @@ Singleton {
     property bool have: false
     property string working: ""     // uuid being switched
     property string error: ""
+    // `nmcli monitor` exits when NetworkManager restarts. Retry quickly once,
+    // then back off so a wedged NM cannot become a 5 s spawn loop.
+    property int retryDelay: 5000
+    property double monitorStarted: 0
 
     // The one the tile toggles: the active one, else the last used.
     property string lastUuid: ""
@@ -100,8 +104,17 @@ Singleton {
         id: monitor
         running: true
         command: ["nmcli", "monitor"]
-        stdout: SplitParser { onRead: settle.restart() }
-        onExited: code => { if (code !== 127) restart.start() }
+        stdout: SplitParser { onRead: { root.retryDelay = 5000; settle.restart() } }
+        onRunningChanged: if (running) root.monitorStarted = Date.now()
+        onExited: code => {
+            if (code === 127) return
+            const uptime = root.monitorStarted > 0 ? Date.now() - root.monitorStarted : 0
+            root.monitorStarted = 0
+            if (uptime > 10000) root.retryDelay = 5000
+            restart.interval = root.retryDelay
+            restart.start()
+            root.retryDelay = Math.min(root.retryDelay * 2, 60000)
+        }
     }
     Timer { id: restart; interval: 5000; onTriggered: monitor.running = true }
     Timer { id: settle; interval: 300; onTriggered: root.refresh() }

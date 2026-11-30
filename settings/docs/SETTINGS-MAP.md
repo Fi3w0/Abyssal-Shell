@@ -50,3 +50,12 @@ preview and page do not advertise working switches for these integrations.
 Saving currently reaches Abyssal and its lock screen through the shell theme
 service, this settings app, and the compositor's existing included theme file.
 No TideWM source changes are part of this work.
+
+## Window rules and visual refinement — 2026-10-23
+
+The page count and combined-page notes above describe the earlier coverage pass;
+subsequent focused pages are recorded in STATUS.md. Window rules now has its own
+ordered list and responsive graphical editor for literal conditions and supported
+scalar actions. Regex/expressions and nested decoration blocks remain in Expert.
+Navigation categories now collapse; shared primary/hint sizes are 14/12px before
+text scaling, and the Windows preview expands from a compact default.

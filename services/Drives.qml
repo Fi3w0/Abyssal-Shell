@@ -19,6 +19,10 @@ Singleton {
     property string error: ""
     // Path of the partition/drive an action is running on.
     property string working: ""
+    // gdbus monitor exits when the system bus or udisks2 restarts. Retry
+    // quickly once, then back off instead of spawning every 5 s forever.
+    property int retryDelay: 5000
+    property double monitorStarted: 0
 
     function refresh() {
         if (!lister.running) lister.running = true
@@ -129,8 +133,16 @@ Singleton {
     Process {
         id: monitor
         command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.UDisks2"]
-        stdout: SplitParser { onRead: settle.restart() }
-        onExited: restart.start()
+        stdout: SplitParser { onRead: { root.retryDelay = 5000; settle.restart() } }
+        onRunningChanged: if (running) root.monitorStarted = Date.now()
+        onExited: {
+            const uptime = root.monitorStarted > 0 ? Date.now() - root.monitorStarted : 0
+            root.monitorStarted = 0
+            if (uptime > 10000) root.retryDelay = 5000
+            restart.interval = root.retryDelay
+            restart.start()
+            root.retryDelay = Math.min(root.retryDelay * 2, 60000)
+        }
     }
     Timer { id: restart; interval: 5000; onTriggered: monitor.running = true }
     Timer { id: settle; interval: 400; onTriggered: root.refresh() }

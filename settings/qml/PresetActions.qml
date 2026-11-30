@@ -29,7 +29,7 @@ ColumnLayout {
         ArchiveButton { objectName: root.kind + "SavePreset"; text: "Save preset"; enabled: presetName.text.trim().length > 0; highlighted: true; onClicked: root.save() }
         ArchiveButton { text: "Cancel"; onClicked: nameRow.visible = false }
     }
-    Label { visible: root.status !== ""; Layout.fillWidth: true; text: root.status; color: Theme.subtext; font.pixelSize: 10; wrapMode: Text.WordWrap }
+    Label { visible: root.status !== ""; Layout.fillWidth: true; text: root.status; color: Theme.subtext; font.pixelSize: Theme.captionSize; wrapMode: Text.WordWrap }
     FileDialog {
         id: loadFile
         title: root.kind === "theme" ? "Import theme" : "Import panel preset"

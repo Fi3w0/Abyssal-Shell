@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QImageReader>
 #include <QKeySequence>
 #include <QRegularExpression>
 #include <QSet>
@@ -33,6 +34,39 @@ static QVariantMap definition(const QVariantList &pages, const QString &key) {
         if (r.toMap()["key"] == key)
           return r.toMap();
   return {};
+}
+static QString imagePathValue(QString value) {
+  if (value.startsWith('"') && value.endsWith('"')) {
+    const auto parsed = QJsonDocument::fromJson(('[' + value + ']').toUtf8());
+    if (parsed.isArray() && parsed.array().size() == 1 && parsed.array()[0].isString())
+      return parsed.array()[0].toString();
+  }
+  if (value.startsWith('\'') && value.endsWith('\''))
+    return value.mid(1, value.size() - 2);
+  return value;
+}
+
+QUrl ConfigStore::desktopImageUrl(QString key) const {
+  if (definition(desktopPages(), key)["kind"] != "image-path")
+    return {};
+  auto path = desktopValue(key, "none").toString();
+  if (path.isEmpty() || path == "none")
+    return {};
+  if (path.startsWith("~/"))
+    path = QDir::homePath() + path.mid(1);
+  else if (QDir::isRelativePath(path))
+    path = QDir(m_home + "/tidewm").filePath(path);
+  const QFileInfo file(path);
+  if (!file.isFile() || !file.isReadable() || file.size() > 64 * 1024 * 1024)
+    return {};
+  QImageReader reader(path);
+  const auto format = reader.format().toLower();
+  const auto size = reader.size();
+  if (!QList<QByteArray>{"png", "jpeg", "gif", "webp"}.contains(format) ||
+      size.width() <= 0 || size.height() <= 0 || size.width() > 8192 ||
+      size.height() > 8192 || qint64(size.width()) * size.height() * 4 > 64 * 1024 * 1024)
+    return {};
+  return QUrl::fromLocalFile(path);
 }
 bool ConfigStore::desktopEditable() const { return !waveValidator().isEmpty(); }
 QString ConfigStore::waveValidator() {
@@ -117,6 +151,109 @@ QVariant ConfigStore::desktopValue(QString key, QVariant fallback) const {
   auto value = m_waveValues[key].trimmed();
   const auto spec = definition(desktopPages(), key);
   const auto kind = spec["kind"].toString();
+  if (kind == "image-path")
+    return imagePathValue(value);
+  if (key == "scroll.center_focused") {
+    if (value == "true")
+      return "always";
+    if (value == "false")
+      return "never";
+  }
+  if (kind == "bool") {
+    if (value == "true")
+      return true;
+    if (value == "false")
+      return false;
+    return fallback;
+  }
+  if (kind == "number" || kind == "slider") {
+    const bool seconds = value.endsWith('s') && !value.endsWith("ms");
+    if (spec["suffix"] == "ms")
+      value.remove(QRegularExpression("(?:ms|s)$"));
+    bool ok;
+    const auto number = value.toDouble(&ok);
+    return ok ? QVariant(number * (seconds ? 1000 : 1)) : fallback;
+  }
+  if (kind == "presets") {
+    const auto parsed = QJsonDocument::fromJson(value.toUtf8());
+    return parsed.isArray() ? parsed.array().toVariantList() : fallback;
+  }
+  if (value.startsWith('"') || value.startsWith('\''))
+    return value.mid(1, value.size() - 2);
+  return value.contains('{') || value.contains('(') ? fallback
+                                                    : QVariant(value);
+}
+QVariant ConfigStore::savedDesktopValue(QString key, QVariant fallback) const {
+  fallback = fromUi(fallback);
+  if (!m_savedWaveCacheValid) {
+    m_savedWaveValues.clear();
+    QStringList visiting;
+    std::function<void(QString, int)> visit = [&](QString path, int depth) {
+      if (depth > 12 || visiting.contains(path))
+        return;
+      const auto id = "wave:" + path;
+      QString resolvedId = id;
+      if (!m_docs.contains(resolvedId)) {
+        const auto canonical = QFileInfo(path).canonicalFilePath();
+        for (const auto &doc : m_docs)
+          if (!canonical.isEmpty() && doc.target == canonical) {
+            resolvedId = doc.id;
+            break;
+          }
+      }
+      if (!m_docs.contains(resolvedId))
+        return;
+      visiting << path;
+      const auto entries = WaveSettings::scan(m_docs[resolvedId].original).entries;
+      // TideWM resolves all includes first; this file's own entries win,
+      // regardless of where its include statements appear.
+      for (const auto &entry : entries)
+        if (!entry.include.isEmpty())
+          visit(resolveInclude(path, entry.include), depth + 1);
+      QSet<int> animationBlocks;
+      for (const auto &entry : entries) {
+        if (entry.key.startsWith("animations.") &&
+            !animationBlocks.contains(entry.blockLine)) {
+          animationBlocks.insert(entry.blockLine);
+          for (const auto &preset : entries) {
+            if (preset.key != "animations.preset" ||
+                preset.blockLine != entry.blockLine)
+              continue;
+            auto name = preset.value;
+            name.remove('"');
+            name.remove('\'');
+            const auto values =
+                definition(desktopPages(), "animations.preset")["presetValues"]
+                    .toMap()
+                    .value(name)
+                    .toMap();
+            if (values.isEmpty())
+              continue;
+            for (auto it = m_savedWaveValues.begin(); it != m_savedWaveValues.end();) {
+              if (it.key().startsWith("animations."))
+                it = m_savedWaveValues.erase(it);
+              else
+                ++it;
+            }
+            for (auto it = values.cbegin(); it != values.cend(); ++it)
+              m_savedWaveValues["animations." + it.key()] = it.value().toString();
+          }
+        }
+        if (entry.include.isEmpty())
+          m_savedWaveValues[entry.key] = entry.value;
+      }
+      visiting.removeLast();
+    };
+    visit(m_home + "/tidewm/config.wave", 0);
+    m_savedWaveCacheValid = true;
+  }
+  if (!m_savedWaveValues.contains(key))
+    return fallback;
+  auto value = m_savedWaveValues[key].trimmed();
+  const auto spec = definition(desktopPages(), key);
+  const auto kind = spec["kind"].toString();
+  if (kind == "image-path")
+    return imagePathValue(value);
   if (key == "scroll.center_focused") {
     if (value == "true")
       return "always";
@@ -148,6 +285,7 @@ QVariant ConfigStore::desktopValue(QString key, QVariant fallback) const {
                                                     : QVariant(value);
 }
 bool ConfigStore::setDesktopValue(QString key, QVariant value) {
+  Edit edit(*this, "Desktop: " + key);
   value = fromUi(value);
   const auto spec = definition(desktopPages(), key);
   if (spec.isEmpty() || !desktopEditable()) {
@@ -215,6 +353,31 @@ bool ConfigStore::setDesktopValue(QString key, QVariant value) {
     }
     encoded = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(list))
                                     .toJson(QJsonDocument::Compact));
+  } else if (kind == "image-path") {
+    if (value.metaType().id() != QMetaType::QString)
+      return false;
+    auto path = value.toString();
+    if (path.startsWith("file:")) {
+      const QUrl url(path);
+      if (!url.isLocalFile())
+        return false;
+      path = url.toLocalFile();
+    }
+    if (path.size() > 4096 || path.contains(QChar::Null) ||
+        path.contains('\n') || path.contains('\r') ||
+        path.contains(QRegularExpression("^[a-zA-Z][a-zA-Z0-9+.-]*://"))) {
+      report("Choose a local image or GIF file.");
+      return false;
+    }
+    if (path.isEmpty())
+      path = "none";
+    value = path;
+    if (path == "none")
+      encoded = "none";
+    else {
+      path.replace('\\', "\\\\").replace('"', "\\\"");
+      encoded = '"' + path + '"';
+    }
   } else if (kind == "layouts") {
     if (!QRegularExpression("^[a-zA-Z0-9_-]+(?:,[a-zA-Z0-9_-]+)*$")
              .match(value.toString())
@@ -351,6 +514,7 @@ QVariantList ConfigStore::keyboardLayouts() const {
   return result;
 }
 bool ConfigStore::setAccent(QString color) {
+  Edit edit(*this, "Change theme accent");
   if (!QColor(color).isValid())
     return false;
   auto id = value("appearance", "fromWallpaper", false).toBool()
@@ -409,7 +573,7 @@ QVariantList ConfigStore::applications() const {
         continue;
       auto escaped = path;
       escaped.replace('\\', "\\\\").replace('"', "\\\"");
-      result << QVariantMap{{"command", entry.value("Exec").toString()},
+      result << QVariantMap{{"id", id}, {"path", path}, {"icon", entry.value("Icon").toString()}, {"mimeTypes", entry.value("MimeType").toString().split(';', Qt::SkipEmptyParts)}, {"command", entry.value("Exec").toString()},
                             {"value", "spawn:gio launch \"" + escaped + "\""},
                             {"label", entry.value("Name", id).toString()}};
     }

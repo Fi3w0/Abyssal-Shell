@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300">
+<rect width="760" height="300" fill="#0d1422"/>
+<rect x="16" y="14" width="728" height="220" rx="14" fill="#182134" stroke="#76628e"/>
+<text x="34" y="42" fill="#ded7ed" font-family="monospace" font-size="14">App name · 3 windows</text>
+<g fill="#242e46" stroke="#716189"><rect x="32" y="58" width="216" height="126" rx="8"/><rect x="272" y="58" width="216" height="126" rx="8"/><rect x="512" y="58" width="216" height="126" rx="8"/></g>
+<g font-family="monospace" font-size="12" fill="#b8a8ce"><text x="78" y="126">live thumbnail</text><text x="318" y="126">live thumbnail</text><text x="558" y="126">live thumbnail</text><text x="32" y="207">Window title A</text><text x="272" y="207">Window title B</text><text x="512" y="207">Window title C</text><text x="226" y="77">×</text><text x="466" y="77">×</text><text x="706" y="77">×</text></g>
+<rect x="16" y="250" width="728" height="38" rx="14" fill="#182134"/>
+<rect x="354" y="254" width="38" height="30" rx="8" fill="#44365e" stroke="#b996ff"/>
+<g font-family="monospace" font-size="11" fill="#ded7ed"><text x="32" y="274">Grouped app: click chooses a window · hover previews · arrows / Enter / Escape</text></g>
+</svg>

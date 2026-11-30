@@ -14,3 +14,13 @@ temporary directories. Tests cover AUR helper selection, matching DNF check
 and upgrade repositories, invalid configuration preservation, literal
 wallpaper paths, video process cleanup, transition readiness and native
 fallback when awww fails. They do not install or upgrade packages.
+
+With Quickshell installed, `test_panel_layout.py` also runs the real layout
+service offscreen, with private configuration and runtime directories. It checks
+that repeated atomic saves change panel size and surface without restarting the
+service. It does not connect to the desktop or a session bus.
+
+Wallpaper pause policy has an additional focused Qt Quick Test:
+`QT_QPA_PLATFORM=offscreen /usr/lib64/qt6/bin/qmltestrunner -input tests/ui/tst_WallpaperPlayback.qml`.
+Use your Qt installation's qmltestrunner path if different. It uses synthetic
+window/workspace/screen data and does not touch the desktop.

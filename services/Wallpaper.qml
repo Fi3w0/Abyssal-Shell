@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import QtQml.Models
 import "../wallpaper" as WallpaperComponents
+import "../components/WallpaperPlayback.js" as Playback
 
 // Animated wallpaper per monitor, started with the shell so it follows
 // TideWM's session instead of a separate launcher script.
@@ -44,6 +45,11 @@ Singleton {
     readonly property real transitionDuration: typeof config.transitionDuration === "number"
         ? Math.max(0, Math.min(3, config.transitionDuration)) : 0.6
 
+    // Match KDE's pause policy without removing the video delegate/player.
+    // A config override can keep playback running while an output is covered.
+    readonly property var coveredOutputs: config.pauseWhenCovered === false ? []
+        : Playback.coveredOutputs(Tide.windows, Tide.workspaces, Quickshell.screens)
+
     readonly property var entries: {
         const configured = root.config && root.config.screens ? root.config.screens : ({})
         const out = []
@@ -58,6 +64,7 @@ Singleton {
                 output: screen.name,
                 source: source,
                 kind: entry.video ? "video" : "image",
+                paused: entry.video ? root.coveredOutputs.includes(screen.name) : false,
                 imageBackend: root.imageBackend,
                 transition: root.transition,
                 preset: root.config.transitionPreset || "",

@@ -28,7 +28,7 @@ QtObject {
     property color surface0: colors.surface0 || platform.base
     property color surface1: colors.surface1 || platform.alternateBase
     property color overlay: colors.overlay || platform.mid
-    property color subtext: colors.subtext || platform.placeholderText
+    property color subtext: highContrast ? text : colors.subtext || platform.placeholderText
     property color text: colors.text || platform.windowText
     property color accent: colors.accent || platform.highlight
     property color cyan: colors.cyan || accent
@@ -37,11 +37,16 @@ QtObject {
     property color danger: colors.danger || accent
     property color success: colors.success || accent
     readonly property color glow: accent
-    readonly property color edge: colors.hairline || alpha(text, 0.09)
-    readonly property color glass: alpha(text, setting("glass", 3) / 100)
+    readonly property bool highContrast: setting("highContrast", false)
+    readonly property real textScale: Math.max(.85, Math.min(1.5, Number(setting("textScale", 1))))
+    readonly property real bodySize: 14 * textScale
+    readonly property real captionSize: 12 * textScale
+    readonly property string monoFont: setting("monoFont", "monospace")
+    readonly property color edge: highContrast ? alpha(text, .5) : colors.hairline || alpha(text, 0.09)
+    readonly property color glass: highContrast ? surface0 : alpha(text, setting("glass", 3) / 100)
     readonly property color deep: colors.chip || alpha(crust, 0.7)
-    readonly property color bar: alpha(crust, 0.8)
-    readonly property color side: alpha(crust, 0.4)
+    readonly property color bar: highContrast ? crust : alpha(crust, 0.8)
+    readonly property color side: highContrast ? crust : alpha(crust, 0.4)
     readonly property color glowSoft: alpha(glow, setting("glowStrength", 15) / 100)
     readonly property color glowEdge: alpha(glow, 0.33)
     readonly property color backdropTop: {

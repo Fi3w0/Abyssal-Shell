@@ -55,6 +55,7 @@ ConfigStore::ConfigStore(QString root, QObject *parent)
   m_state = qEnvironmentVariable("XDG_STATE_HOME",
                                  QDir::homePath() + "/.local/state") +
             "/abyssal/settings-backups";
+  connect(this, &ConfigStore::changed, this, [this] { m_indexValid = false; });
   m_externalTimer.setSingleShot(true);
   m_externalTimer.setInterval(120);
   connect(&m_watcher, &QFileSystemWatcher::fileChanged, this,
@@ -69,8 +70,14 @@ ConfigStore::ConfigStore(QString root, QObject *parent)
       emit changed();
     }
   });
+  m_displayTimer.setInterval(1000);
+  connect(&m_displayTimer, &QTimer::timeout, this, [this] {
+    if (m_displayCountdown > 0 && --m_displayCountdown == 0) revertDisplays();
+    emit displayChanged();
+  });
   reload();
 }
+ConfigStore::~ConfigStore() { if (displayPreview()) revertDisplays(); }
 void ConfigStore::report(QString s) {
   m_message = s;
   emit messageChanged();
@@ -113,11 +120,14 @@ void ConfigStore::loadWave(QString path, int depth) {
   }
 }
 void ConfigStore::reload() {
+  m_savedWaveCacheValid = false;
+  if (displayPreview()) revertDisplays();
+  clearHistory();
   m_waveCacheValid = false;
   m_externalChange = false;
   m_docs.clear();
   for (QString id : {"appearance", "wallpaper", "layout", "updates", "idle",
-                     "notifications", "profile", "autostart", "settings"})
+                     "notifications", "profile", "autostart", "settings", "sound"})
     load(id, id.left(1).toUpper() + id.mid(1),
          m_home + "/abyssal/" + id + ".json");
   QDir shipped(m_root + "/themes"), user(m_home + "/abyssal/themes");
@@ -127,6 +137,11 @@ void ConfigStore::reload() {
   for (QString name : user.entryList({"*.json"}, QDir::Files))
     load("theme:" + QFileInfo(name).completeBaseName(),
          QFileInfo(name).completeBaseName(), user.filePath(name));
+  load("mimeapps", "TideWM default applications", m_home + "/tidewm-mimeapps.list");
+  if (!m_docs["mimeapps"].existed) m_docs["mimeapps"].draft = "{}\n";
+  QDir setups(m_home + "/abyssal/setup-presets");
+  for (const auto &name : setups.entryList({"*.json"}, QDir::Files))
+    load("setup-preset:" + QFileInfo(name).completeBaseName(), QFileInfo(name).completeBaseName(), setups.filePath(name));
   loadWave(m_home + "/tidewm/config.wave");
   QDir panels(m_home + "/abyssal/panel-presets");
   for (const auto &name : panels.entryList({"*.json"}, QDir::Files))
@@ -142,7 +157,7 @@ void ConfigStore::reload() {
       watched << d.path;
   for (const auto &path :
        {m_home + "/abyssal", m_home + "/abyssal/themes",
-        m_home + "/abyssal/panel-presets", m_home + "/tidewm"})
+        m_home + "/abyssal/panel-presets", m_home + "/abyssal/setup-presets", m_home + "/tidewm"})
     if (QFileInfo::exists(path))
       watched << path;
   if (!watched.isEmpty())
@@ -203,6 +218,7 @@ static QJsonValue put(QJsonValue current, const QStringList &parts, int at,
   return obj;
 }
 void ConfigStore::setValue(QString id, QString key, QVariant value) {
+  Edit edit(*this, "Change " + key);
   value = fromUi(value);
   if (!m_docs.contains(id) || m_docs[id].readOnly)
     return;
@@ -216,11 +232,12 @@ void ConfigStore::setValue(QString id, QString key, QVariant value) {
   auto obj =
       put(parsed.object(), key.split('.'), 0, QJsonValue::fromVariant(value))
           .toObject();
-  m_docs[id].draft = QString::fromUtf8(QJsonDocument(obj).toJson());
+  m_docs[id].draft = obj == QJsonDocument::fromJson(m_docs[id].original.toUtf8()).object() ? (m_docs[id].existed ? m_docs[id].original : QString("{}\n")) : QString::fromUtf8(QJsonDocument(obj).toJson());
   emit changed();
 }
 QString ConfigStore::text(QString id) const { return m_docs.value(id).draft; }
 void ConfigStore::setText(QString id, QString t) {
+  Edit edit(*this, "Edit " + id);
   if (m_docs.contains(id) && !m_docs[id].readOnly && m_docs[id].draft != t) {
     m_docs[id].draft = t;
     m_waveCacheValid = false;
@@ -228,6 +245,7 @@ void ConfigStore::setText(QString id, QString t) {
   }
 }
 void ConfigStore::resetAppLook() {
+  Edit edit(*this, "Reset app appearance");
   QJsonParseError error;
   const auto parsed =
       QJsonDocument::fromJson(m_docs["settings"].draft.toUtf8(), &error);
@@ -239,7 +257,7 @@ void ConfigStore::resetAppLook() {
   for (const auto &key :
        {"backgroundStyle", "backgroundTop", "backgroundBottom", "windowOpacity",
         "shafts", "snow", "drift", "glass", "glowStrength", "glowSource",
-        "selectionStyle", "density", "font", "corners", "reduceMotion"})
+        "selectionStyle", "density", "font", "monoFont", "textScale", "highContrast", "corners", "reduceMotion"})
     object.remove(key);
   setText("settings", QString::fromUtf8(QJsonDocument(object).toJson()));
 }
@@ -255,52 +273,24 @@ QVariantList ConfigStore::themes() const {
     }
   return list;
 }
-QVariantList ConfigStore::bindings() const {
-  QVariantList list;
-  const QRegularExpression rx(
-      R"re(^\s*bind\s+([^\s{]+)\s*\{\s*(.*?)\s*\}\s*(?:#.*)?$)re");
-  for (const auto &d : m_docs)
-    if (d.id.startsWith("wave:")) {
-      int line = 0;
-      for (const auto &s : d.draft.split('\n')) {
-        auto m = rx.match(s);
-        if (m.hasMatch()) {
-          QString action = m.captured(2);
-          if (action.startsWith('"') && action.endsWith('"')) {
-            auto parsed =
-                QJsonDocument::fromJson(("[" + action + "]").toUtf8()).array();
-            action = parsed.isEmpty() ? action.mid(1, action.size() - 2)
-                                      : parsed.first().toString();
-          }
-          list.append(QVariantMap{{"id", d.id},
-                                  {"file", d.label},
-                                  {"line", line},
-                                  {"chord", m.captured(1)},
-                                  {"action", action},
-                                  {"readOnly", d.readOnly}});
-        }
-        ++line;
-      }
-    }
-  return list;
-}
+
 bool ConfigStore::setBinding(QString id, int line, QString chord,
                              QString action) {
+  Edit edit(*this, "Change shortcut");
   if (!m_docs.contains(id) || m_docs[id].readOnly)
     return false;
   if (!QRegularExpression(R"re(^[^\s{}"#]+$)re").match(chord).hasMatch() ||
-      action.trimmed().isEmpty() || action.contains('\n') ||
+      action.trimmed().isEmpty() || action.contains(QChar::Null) || action.contains('\n') ||
       action.contains('\r')) {
     report("Enter one shortcut and a single-line TideWM action.");
     return false;
   }
-  for (const auto &v : bindings()) {
-    auto b = v.toMap();
-    if (b["chord"].toString().compare(chord, Qt::CaseInsensitive) == 0 &&
-        !(b["id"] == id && b["line"] == line)) {
-      report("That shortcut is already assigned in " + b["file"].toString());
-      return false;
-    }
+  const auto conflict = shortcutConflict(chord, id, line);
+  if (!conflict.isEmpty()) { report(conflict.value("reason", "Shortcut conflict").toString()); return false; }
+  if (line >= 0) {
+    bool found = false;
+    for (const auto &row : bindings()) if (row.toMap()["id"] == id && row.toMap()["line"].toInt() == line && !row.toMap()["readOnly"].toBool()) found = true;
+    if (!found) { report("This binding moved or needs the Expert editor. Reload before editing."); return false; }
   }
   auto lines = m_docs[id].draft.split('\n');
   if (line < -1 || line >= lines.size())
@@ -310,8 +300,22 @@ bool ConfigStore::setBinding(QString id, int line, QString chord,
     lines.append("");
   }
   auto old = lines[line];
-  int hash = old.indexOf("} #");
-  QString comment = hash >= 0 ? old.mid(hash + 1) : QString();
+  QString comment;
+  // Shell scripts can contain "} #" inside their quoted action. Only keep
+  // text after the binding's real closing brace as the trailing comment.
+  QChar quote;
+  bool escaped = false;
+  int depth = 0;
+  for (int i = 0; i < old.size(); ++i) {
+    const auto character = old[i];
+    if (escaped) { escaped = false; continue; }
+    if (!quote.isNull()) {
+      if (character == '\\') escaped = true;
+      else if (character == quote) quote = QChar();
+    } else if (character == '"' || character == '\'') quote = character;
+    else if (character == '{') ++depth;
+    else if (character == '}' && --depth == 0) { comment = old.mid(i + 1); break; }
+  }
   action.replace('\\', "\\\\");
   action.replace('"', "\\\"");
   lines[line] = "bind " + chord + " { \"" + action + "\" }" + comment;
@@ -319,6 +323,7 @@ bool ConfigStore::setBinding(QString id, int line, QString chord,
   return true;
 }
 bool ConfigStore::addShortcut(QString chord, QString action) {
+  Edit edit(*this, "Add shortcut");
   const auto path = m_home + "/tidewm/config.wave", id = "wave:" + path;
   if (!m_docs.contains(id)) {
     load(id, "config.wave", path);
@@ -328,6 +333,7 @@ bool ConfigStore::addShortcut(QString chord, QString action) {
   return setBinding(id, -1, chord, action);
 }
 void ConfigStore::setAutostart(QVariantList apps) {
+  Edit edit(*this, "Change startup apps");
   apps = fromUi(apps).toList();
   QString main = "wave:" + m_home + "/tidewm/config.wave";
   if (!m_docs.contains(main)) {
@@ -385,6 +391,7 @@ QVariantMap ConfigStore::account() const {
           {"host", QSysInfo::machineHostName()}};
 }
 QString ConfigStore::copyTheme(QString id) {
+  Edit edit(*this, "Copy theme");
   if (!m_docs.contains("theme:" + id))
     return {};
   QString next = "custom-" + id;
@@ -396,6 +403,7 @@ QString ConfigStore::copyTheme(QString id) {
   auto o = json(m_docs["theme:" + id]);
   o["name"] = o.value("name").toString() + " · Custom";
   m_docs["theme:" + next].draft = QString::fromUtf8(QJsonDocument(o).toJson());
+  m_docs["theme:" + next].valueBaseline = m_docs["theme:" + next].draft;
   setValue("appearance", "theme", next);
   setValue("appearance", "fromWallpaper", false);
   emit changed();
@@ -408,6 +416,10 @@ bool ConfigStore::unchanged(const Document &d) const {
           (info.canonicalFilePath() == d.target && read(d.path) == d.original));
 }
 bool ConfigStore::validate(const Document &d, QString &error) const {
+  if (d.id == "mimeapps") {
+    if (d.draft.contains(QChar(0))) { error = "Invalid default applications file."; return false; }
+    return true;
+  }
   if (d.id.startsWith("wave:")) {
     QString fmt = waveValidator();
     if (fmt.isEmpty()) {
@@ -438,6 +450,7 @@ bool ConfigStore::validate(const Document &d, QString &error) const {
       return false;
     }
     const auto o = doc.object();
+    if (d.id.startsWith("setup-preset:") && !validSetup(o, error)) return false;
     if (d.id.startsWith("theme:") && !validTheme(o, error))
       return false;
     if (d.id == "layout" && !o.isEmpty() && !validLayout(o, error))
@@ -471,7 +484,7 @@ bool ConfigStore::validate(const Document &d, QString &error) const {
       if (!number("windowOpacity", 40, 100, false) ||
           !number("shafts", 0, 100, false) || !number("snow", 0, 100, false) ||
           !number("glass", 0, 15, false) ||
-          !number("glowStrength", 0, 40, false))
+          !number("glowStrength", 0, 40, false) || !number("textScale", .85, 1.5, false))
         return false;
       const QMap<QString, QStringList> options{
           {"backgroundStyle", {"theme", "solid", "custom", "wallpaper"}},
@@ -490,8 +503,8 @@ bool ConfigStore::validate(const Document &d, QString &error) const {
           error = "Invalid background colour in " + d.label;
           return false;
         }
-      booleans = {"drift", "corners", "reduceMotion"};
-      strings = {"font"};
+      booleans = {"drift", "corners", "reduceMotion", "highContrast"};
+      strings = {"font", "monoFont"};
     } else if (d.id == "profile")
       strings = {"displayName", "avatar"};
     else if (d.id == "wallpaper") {
@@ -506,6 +519,7 @@ bool ConfigStore::validate(const Document &d, QString &error) const {
       if (!number("blank", 0, 10080) || !number("lock", 0, 10080))
         return false;
     } else if (d.id == "notifications") {
+      if (o.contains("osdPosition") && !QStringList{"top", "bottom", "left", "right"}.contains(o["osdPosition"].toString())) { error = "Choose a valid OSD screen edge."; return false; }
       if (!number("toastDuration", 1000, 30000) || !number("maxToasts", 1, 10))
         return false;
       booleans = {"dnd"};
@@ -542,7 +556,9 @@ bool ConfigStore::validate(const Document &d, QString &error) const {
   return true;
 }
 bool ConfigStore::apply() {
+  if (m_displayCountdown) { report("Keep or revert the display test before saving."); return false; }
   QString error;
+  if (!validateSystemChanges(error)) { report(error); return false; }
   if (m_docs.contains("autostart")) {
     const auto d = m_docs["autostart"];
     if (d.draft != (d.existed ? d.original : "{}\n")) {
@@ -636,6 +652,7 @@ bool ConfigStore::apply() {
                 AT_SYMLINK_NOFOLLOW);
     written << id;
   }
+  if (error.isEmpty() && !applySystemChanges(error) && error.isEmpty()) error = "Could not apply system preferences.";
   if (!error.isEmpty()) {
     bool restored = true;
     for (const auto &id : written) {
@@ -662,6 +679,7 @@ bool ConfigStore::apply() {
            backup);
     return false;
   }
+  rememberAppliedChanges();
   for (const auto &id : dirty) {
     auto &d = m_docs[id];
     d.original = d.draft;
@@ -672,6 +690,9 @@ bool ConfigStore::apply() {
                   [](const QString &id) { return id.startsWith("theme:"); }))
     QProcess::startDetached(
         "qs", {"-c", "abyssal", "ipc", "call", "theme", "reload"});
+  clearHistory();
+  m_savedWaveCacheValid = false;
+  m_displayTimer.stop(); m_displayBaseline.clear(); m_displayCandidate.clear(); m_displayCountdown = 0; emit displayChanged();
   emit changed();
   report("Applied " + QString::number(dirty.size()) +
          " file(s). Backup: " + backup);

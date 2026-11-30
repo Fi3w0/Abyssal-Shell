@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import "../panels" as Panels
 import "../widgets" as Widgets
+import "../components/NotificationTargets.js" as NotificationTargets
 import "../components"
 import "../services"
 Item {
@@ -16,6 +17,13 @@ Item {
  Widgets.Network { id: network; x:500; y:80; ctx:({vertical:false,options:{detail:"compact"}}); width:implicitWidth; height:28 }
  TestCase {
   name: "ShellFixes"; when: windowShown
+  function test_notificationTargetsPreferExactWindowsAndMatchDesktopIdentity() {
+   const windows = [{app_id:"org.example.App"}]
+   compare(JSON.stringify(NotificationTargets.resolve({"x-tidewm-window-id":"42"}, "org.example.App", windows)), '["focus-window","42"]')
+   compare(JSON.stringify(NotificationTargets.resolve({}, "org.example.App.desktop", windows)), '["focus-app","org.example.App"]')
+   compare(NotificationTargets.resolve({}, "unrelated", windows), null)
+   compare(NotificationTargets.resolve({"x-tidewm-window-id":"-1"}, "", windows), null)
+  }
   function init() { card.x=50; card.y=60 }
   function test_clipboardHeaderDrags() {
    const start=editor.children[0].mapToItem(scene,80,16)

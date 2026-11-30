@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Send a desktop notification linked to its originating TideWM window."""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--window-id", type=int)
+    parser.add_argument("--pid", type=int)
+    parser.add_argument("--app-id")
+    parser.add_argument("--app-name", default="TideWM")
+    parser.add_argument("--tidectl", default="tidectl")
+    parser.add_argument("summary")
+    parser.add_argument("body", nargs="?", default="")
+    args = parser.parse_args(argv)
+    selectors = []
+    if args.window_id is not None:
+        if args.window_id <= 0:
+            parser.error("window ID must be positive")
+        selectors += ["--window-id", str(args.window_id)]
+    if args.app_id is not None:
+        selectors += ["--app-id", args.app_id]
+    pid = args.pid
+    if pid is None and not selectors:
+        pid = os.getppid()
+    if pid is not None:
+        if pid <= 0:
+            parser.error("PID must be positive")
+        selectors += ["--pid", str(pid)]
+    try:
+        result = subprocess.run(
+            [args.tidectl, "--json", "resolve-window", *selectors],
+            capture_output=True, text=True, timeout=12, check=False,
+        )
+        payload = json.loads(result.stdout)
+        if result.returncode or not payload.get("ok"):
+            raise ValueError(payload.get("error", "window resolution failed"))
+        target = payload["data"]["window_id"]
+        if not isinstance(target, int) or isinstance(target, bool) or target <= 0:
+            raise ValueError("invalid window ID returned by compositor")
+        return subprocess.run([
+            "notify-send", "--app-name", args.app_name,
+            "--hint", "string:x-tidewm-window-id:" + str(target),
+            "--", args.summary, args.body,
+        ], check=False, timeout=12).returncode
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+        print("tide-notify: " + str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

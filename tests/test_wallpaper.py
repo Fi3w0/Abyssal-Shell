@@ -27,6 +27,42 @@ class WallpaperTests(unittest.TestCase):
         self.assertEqual(wall.render_key(config), wall.render_key(dict(config, duration=2, transition='wave', imageBackend='awww')))
         self.assertNotEqual(wall.render_key(config), wall.render_key(dict(config, fit='fit')))
 
+    def test_pause_resume_keep_the_same_player_and_do_not_reapply_on_refresh(self):
+        player = wall.Player.__new__(wall.Player)
+        player.video = Mock()
+        video = player.video
+        player.socket = Path('/test.sock')
+        config = {'source': '/video.mp4', 'output': 'screen-a', 'kind': 'video'}
+        player.current = config
+        player.requested_pause = False
+        with patch.object(wall.Path, 'is_file', return_value=True), patch.object(wall, 'ipc') as ipc:
+            player.apply(dict(config, paused=True))
+            player.apply(dict(config, paused=True))
+            player.apply(dict(config, paused=False))
+            player.apply(dict(config, paused=False))
+        self.assertEqual([call.args[1] for call in ipc.call_args_list], [
+            ['set_property', 'pause', True], ['set_property', 'pause', False]])
+        self.assertIs(player.video, video)
+        video.terminate.assert_not_called()
+        self.assertEqual(wall.render_key(config), wall.render_key(dict(config, paused=True)))
+
+    def test_uncovered_refresh_does_not_resume_a_player_paused_by_mpvpaper(self):
+        player = wall.Player.__new__(wall.Player)
+        player.video = Mock()
+        with patch.object(wall, 'ipc') as ipc:
+            player.set_paused(False)
+        ipc.assert_not_called()
+
+    def test_failed_pause_is_not_recorded_as_applied(self):
+        player = wall.Player.__new__(wall.Player)
+        player.video = Mock()
+        player.socket = Path('/test.sock')
+        player.requested_pause = False
+        with patch.object(wall, 'ipc', side_effect=OSError('disconnected')):
+            with self.assertRaises(OSError):
+                player.set_paused(True)
+        self.assertFalse(player.requested_pause)
+
     def test_bad_transition_and_duration_are_bounded(self):
         args = wall.image_command({'source': '/a.png', 'output': 'DP-1', 'transition': 'invalid', 'duration': 100})
         self.assertEqual(args[args.index('--transition-type') + 1], 'fade')

@@ -39,8 +39,8 @@ RowLayout {
                         }
                     }
                 }
-                Label { text: card.modelData.label; color: card.checked ? Theme.glow : Theme.text; font.pixelSize: 12; font.bold: true }
-                Label { text: card.modelData.hint; color: Theme.subtext; font.pixelSize: 9; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { text: card.modelData.label; color: card.checked ? Theme.glow : Theme.text; font.pixelSize: Theme.bodySize; font.bold: true }
+                Label { text: card.modelData.hint; color: Theme.subtext; font.pixelSize: 9 * Theme.textScale; Layout.fillWidth: true; elide: Text.ElideRight }
             }
         }
     }

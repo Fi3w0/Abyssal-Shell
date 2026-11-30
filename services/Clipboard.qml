@@ -17,6 +17,10 @@ Singleton {
     // [{ kind: "text"|"image", file, preview, hash, ts, pinned }], newest first
     property var entries: []
     property bool loaded: false
+    // wl-paste dies when the compositor restarts. Retry fast once, then back
+    // off so a missing/broken wl-paste cannot become a spawn loop.
+    property int retryDelay: 3000
+    property double watcherStarted: 0
 
     function add(e) {
         const old = entries.find(x => x.hash === e.hash)
@@ -76,11 +80,20 @@ Singleton {
         running: root.loaded
         stdout: SplitParser {
             onRead: line => {
+                root.retryDelay = 3000
                 try { root.add(JSON.parse(line)) } catch (e) {}
             }
         }
-        // The compositor restarted or wl-paste died: watch again.
-        onExited: restart.start()
+        onRunningChanged: if (running) root.watcherStarted = Date.now()
+        // The compositor restarted or wl-paste died: watch again, with backoff.
+        onExited: {
+            const uptime = root.watcherStarted > 0 ? Date.now() - root.watcherStarted : 0
+            root.watcherStarted = 0
+            if (uptime > 10000) root.retryDelay = 3000
+            restart.interval = root.retryDelay
+            restart.start()
+            root.retryDelay = Math.min(root.retryDelay * 2, 60000)
+        }
     }
     Timer { id: restart; interval: 3000; onTriggered: watcher.running = root.loaded }
 

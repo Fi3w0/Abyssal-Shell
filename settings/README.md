@@ -43,8 +43,27 @@ uses an installed-app picker. See docs/AUDIT.md for storage and scope.
 - Panel controls and display previews, named layout snapshots, JSON import/export,
   and preview before loading. Widget options and output names survive round trips.
   Widget arrangement remains in the existing live editor.
+- Panel controls initially target the window's display, falling back to a
+  connected display. Shared defaults are explicitly labelled for displays without
+  their own layout. New panels use an unoccupied edge; saved layouts reload live.
 - Record/change single-line shortcuts from config.wave and static Wave includes.
+- Shortcut actions use a bounded, searchable picker with Desktop, Applications,
+  Bash command and custom TideWM action choices. Bash accepts multiline scripts,
+  pipes, variables and redirection; commands stay in the draft until Save changes
+  and only run when the shortcut is triggered. Existing custom actions remain
+  editable without converting their invocation.
+- Expert: a searchable file browser beside an editor that fills the available
+  space, with independent scrollbars, line numbers and optional line wrapping.
+  Search file names and draft contents (including Wave includes), then open a
+  matching line. Ctrl+F finds within the current file, F3/Shift+F3 move between
+  matches, Ctrl+Shift+F searches all files, and Ctrl+G jumps to a line.
 - Graphical TideWM settings plus Expert file editing, preserving comments and unknown keys.
+- Windows → Inactive windows: enable automatic depth, choose PNG/JPEG/WebP/GIF,
+  preview its first frame, select fill/crop or whole-image fitting, and toggle
+  titles. Timing controls use seconds; maximum tier is under Show timing settings.
+  Settings participate in Save changes, Undo/Redo, per-setting revert, search
+  and page defaults. Custom backgrounds require TideWM 0.90.187+. They replace
+  the window view without suspending applications; GIF costs more than static.
 - Startup apps: add, enable/disable and remove. Additional apps are written to
   `abyssal-autostart.wave`, included from config.wave. Existing startup commands
   are preserved; apps launch on the next login, never when applying settings.
@@ -63,19 +82,40 @@ The user-provided 47-page coverage reference and current scope are recorded in
 [docs/SETTINGS-MAP.md](docs/SETTINGS-MAP.md). Preset creation/loading stays in the
 draft until Save changes; Export writes the explicitly selected file immediately.
 
-## Next development
+## Expanded controls
 
-The desktop registry and managed TideWM writes are implemented. Global per-setting
-search/recent searches, undo/live apply and the wider system inventory remain.
-Window geometry persistence and pin-on-top are not implemented yet.
+Home, setting search/history, focused desktop/input pages, advanced groups and
+related links are available. Undo/redo, per-row revert, scoped page defaults and
+Review retain the explicit Save changes workflow. Panel/widget controls share
+the shell schema. Selectors are bounded and searchable; numeric sliders accept
+typing; font scaling and high contrast affect this Settings application.
 
+Display arrangement, scale and rotation use `wlr-randr`; tests revert after 15
+seconds. Keep stages a draft, Save persists it. Resolution/disable controls await
+TideWM protocol support. Cursor changes apply on the next TideWM login. Sound
+uses `pactl` and affects the shared audio session on Save. Default applications
+write `tidewm-mimeapps.list`, preserving Plasma's preferences. Setup presets can
+be saved/imported/exported and reviewed before loading into the draft.
 
-Build native panel/widget forms around the existing widget schemas; add dedicated
-TideWM display, input, animation and window-rule pages; improve keybind recording
-and scope-aware conflict detection for submaps. Default apps, fonts and matching
-GTK/Qt themes are further system integrations. Multi-line bindings and advanced
-Wave/Lua expressions remain available in the file editor. Fedora repository
-selection is currently in updates.json and the existing shell update inspector.
+Ctrl+Z / Ctrl+Shift+Z undo/redo drafts outside text editors. Local previews cover
+layout/motion, wallpaper timing, notifications and OSD placement. Settings never
+runs a shortcut merely because it was saved. Opaque Wave/Lua bindings remain in
+Expert; this is not a complete Wave AST editor.
+
+Window rules has an application-order list with source locations and a responsive
+editor for literal conditions and supported placement, appearance and behaviour
+properties. Changes stay in the protected draft; Do not change removes an
+assignment. Regex/expressions, compact rule syntax and nested decorations are
+preserved in Expert. Multiple rules can apply together. New rules live in the
+managed abyssal-window-rules.wave include; parent-file rules still apply later.
+
+Primary labels are 14px and hints 12px before text scaling. Navigation categories
+collapse and open automatically for page/search navigation. Windows has a compact
+preview with an explicit Expand button.
+
+Remaining broader inventory includes advanced window-rule forms, GTK/Qt theme
+matching, window geometry persistence and pin-on-top. See docs/STATUS.md for
+validation and scope.
 
 The design research is recorded in docs/DESIGN.md. No upstream implementation
 was copied into this app.

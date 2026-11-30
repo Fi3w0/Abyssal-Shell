@@ -1,8 +1,8 @@
 [
   {
-    "id": "windows",
-    "title": "Windows & workspaces",
-    "description": "Choose how windows arrange themselves, then tune the space around them.",
+    "id": "layout",
+    "title": "Layout",
+    "description": "Choose Classic, Scroll or Ocean and tune how windows are arranged.",
     "groups": [
       {
         "title": "Layout",
@@ -25,7 +25,9 @@
                 "value": "ocean",
                 "label": "ocean"
               }
-            ]
+            ],
+            "id": "desktop.engine",
+            "synonyms": "engine"
           },
           {
             "key": "layout",
@@ -50,23 +52,9 @@
                 "label": "Floating windows"
               }
             ],
-            "engine": "classic"
-          },
-          {
-            "key": "gaps",
-            "title": "Space between windows",
-            "kind": "slider",
-            "default": 8,
-            "min": 0,
-            "max": 64,
-            "unit": " px"
-          },
-          {
-            "key": "auto_back_and_forth",
-            "title": "Return to the previous workspace",
-            "kind": "bool",
-            "default": false,
-            "hint": "Selecting the current workspace again takes you back."
+            "engine": "classic",
+            "id": "desktop.layout",
+            "synonyms": "layout"
           }
         ]
       },
@@ -81,7 +69,9 @@
             "min": 10,
             "max": 100,
             "scale": 100,
-            "unit": "%"
+            "unit": "%",
+            "id": "desktop.scroll.tile_proportion",
+            "synonyms": "scroll column size width narrow wide"
           },
           {
             "key": "scroll.center_focused",
@@ -101,13 +91,17 @@
                 "value": "always",
                 "label": "Always centre"
               }
-            ]
+            ],
+            "id": "desktop.scroll.center_focused",
+            "synonyms": "scroll center focused"
           },
           {
             "key": "scroll.always_center_single",
             "title": "Centre a lone column",
             "kind": "bool",
-            "default": false
+            "default": false,
+            "id": "desktop.scroll.always_center_single",
+            "synonyms": "scroll always center single"
           },
           {
             "key": "scroll.preset_widths",
@@ -118,10 +112,77 @@
               0.5,
               0.667
             ],
-            "hint": "Widths cycled by your preset-width shortcut."
+            "hint": "Widths cycled by your preset-width shortcut.",
+            "id": "desktop.scroll.preset_widths",
+            "synonyms": "scroll preset widths"
           }
         ],
         "engine": "scroll"
+      },
+      {
+        "title": "Ocean canvas",
+        "rows": [
+          {
+            "key": "ocean.zoom_enabled",
+            "title": "Enable zoom",
+            "kind": "bool",
+            "default": true,
+            "id": "desktop.ocean.zoom_enabled",
+            "synonyms": "ocean zoom enabled"
+          },
+          {
+            "key": "ocean.shared_canvas",
+            "title": "Share the canvas between displays",
+            "kind": "bool",
+            "default": false,
+            "id": "desktop.ocean.shared_canvas",
+            "synonyms": "ocean shared canvas"
+          },
+          {
+            "key": "ocean.canvas_guides",
+            "title": "Show canvas guides",
+            "kind": "bool",
+            "default": true,
+            "id": "desktop.ocean.canvas_guides",
+            "synonyms": "ocean canvas guides"
+          },
+          {
+            "key": "ocean.camera_step",
+            "title": "Pan distance",
+            "kind": "number",
+            "default": 480,
+            "min": 40,
+            "max": 2000,
+            "unit": " px",
+            "id": "desktop.ocean.camera_step",
+            "synonyms": "ocean camera step"
+          }
+        ],
+        "engine": "ocean",
+        "advanced": true
+      }
+    ]
+  },
+  {
+    "id": "windows",
+    "title": "Windows",
+    "description": "Set window spacing, decoration and focus behavior.",
+    "groups": [
+      {
+        "title": "Spacing",
+        "rows": [
+          {
+            "key": "gaps",
+            "title": "Space between windows",
+            "kind": "slider",
+            "default": 8,
+            "min": 0,
+            "max": 64,
+            "unit": " px",
+            "id": "desktop.gaps",
+            "synonyms": "gaps padding spacing space between windows"
+          }
+        ]
       },
       {
         "title": "Borders & corners",
@@ -133,7 +194,9 @@
             "default": 2,
             "min": 0,
             "max": 12,
-            "unit": " px"
+            "unit": " px",
+            "id": "desktop.border.width",
+            "synonyms": "border width"
           },
           {
             "key": "rounding.radius",
@@ -142,14 +205,18 @@
             "default": 12,
             "min": 0,
             "max": 40,
-            "unit": " px"
+            "unit": " px",
+            "id": "desktop.rounding.radius",
+            "synonyms": "rounded corners radius"
           },
           {
             "key": "border.animate",
             "title": "Animate the focus border",
             "kind": "bool",
             "default": false,
-            "hint": "Uses the colours of your desktop theme."
+            "hint": "Uses the colours of your desktop theme.",
+            "id": "desktop.border.animate",
+            "synonyms": "border animate"
           },
           {
             "key": "shadow.softness",
@@ -158,48 +225,207 @@
             "default": 28,
             "min": 0,
             "max": 80,
-            "unit": " px"
+            "unit": " px",
+            "id": "desktop.shadow.softness",
+            "synonyms": "shadow softness"
           }
         ]
       },
       {
-        "title": "Ocean canvas",
+        "title": "Focus",
         "rows": [
           {
-            "key": "ocean.zoom_enabled",
-            "title": "Enable zoom",
+            "key": "input.focus_follows_mouse",
+            "title": "Focus windows under the pointer",
             "kind": "bool",
-            "default": true
+            "default": true,
+            "id": "desktop.input.focus_follows_mouse",
+            "synonyms": "input focus follows mouse"
           },
           {
-            "key": "ocean.shared_canvas",
-            "title": "Share the canvas between displays",
+            "key": "input.unfocus_on_empty",
+            "title": "Unfocus over empty desktop",
             "kind": "bool",
-            "default": false
-          },
-          {
-            "key": "ocean.canvas_guides",
-            "title": "Show canvas guides",
-            "kind": "bool",
-            "default": true
-          },
-          {
-            "key": "ocean.camera_step",
-            "title": "Pan distance",
-            "kind": "number",
-            "default": 480,
-            "min": 40,
-            "max": 2000,
-            "unit": " px"
+            "default": false,
+            "id": "desktop.input.unfocus_on_empty",
+            "synonyms": "input unfocus on empty"
           }
         ],
-        "engine": "ocean"
+        "advanced": true
+      },
+      {
+        "title": "Inactive windows",
+        "editor": "depth",
+        "rows": [
+          {
+            "key": "depth.enabled",
+            "title": "Replace deeply inactive windows",
+            "kind": "bool",
+            "default": false,
+            "synonyms": "depth inactive sleeping cooling resource usage",
+            "id": "desktop.depth.enabled"
+          },
+          {
+            "key": "depth.background",
+            "title": "Background image or GIF",
+            "kind": "image-path",
+            "default": "none",
+            "hint": "Choose a local image or GIF, or use the title card.",
+            "synonyms": "depth sleep picture photo animation inactive background image gif",
+            "id": "desktop.depth.background"
+          },
+          {
+            "key": "depth.background_fit",
+            "title": "Fit background",
+            "kind": "choice",
+            "default": "cover",
+            "choices": [
+              {
+                "value": "cover",
+                "label": "Fill window (crop edges)"
+              },
+              {
+                "value": "contain",
+                "label": "Show whole image"
+              }
+            ],
+            "synonyms": "depth crop cover contain image fit",
+            "id": "desktop.depth.background_fit"
+          },
+          {
+            "key": "depth.show_title",
+            "title": "Show window titles",
+            "kind": "bool",
+            "default": true,
+            "synonyms": "depth title label inactive caption",
+            "id": "desktop.depth.show_title"
+          },
+          {
+            "key": "depth.sink_after_ms",
+            "title": "Begin dimming after (seconds)",
+            "kind": "number",
+            "default": 30000,
+            "min": 0,
+            "max": 86400,
+            "scale": 0.001,
+            "suffix": "ms",
+            "unit": " seconds",
+            "advanced": true,
+            "hint": "Time without focus or input before the first dimming tier.",
+            "synonyms": "depth inactivity timeout dim delay",
+            "id": "desktop.depth.sink_after_ms"
+          },
+          {
+            "key": "depth.tier_interval_ms",
+            "title": "Show background after another (seconds)",
+            "kind": "number",
+            "default": 30000,
+            "min": 0.001,
+            "max": 86400,
+            "scale": 0.001,
+            "suffix": "ms",
+            "unit": " seconds",
+            "advanced": true,
+            "hint": "Additional inactivity before the next tier. The background appears at tier 2.",
+            "synonyms": "depth tier interval delay timeout",
+            "id": "desktop.depth.tier_interval_ms"
+          },
+          {
+            "key": "depth.max_tier",
+            "title": "Maximum depth tier",
+            "kind": "number",
+            "default": 2,
+            "min": 1,
+            "max": 8,
+            "advanced": true,
+            "hint": "Tier 1 only dims. Tier 2 and deeper use the background or title card.",
+            "synonyms": "depth tier maximum cooling",
+            "id": "desktop.depth.max_tier"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "workspaces",
+    "title": "Workspaces",
+    "description": "Workspace navigation and transitions, with related layout controls nearby.",
+    "groups": [
+      {
+        "title": "Workspace navigation",
+        "rows": [
+          {
+            "key": "auto_back_and_forth",
+            "title": "Return to the previous workspace",
+            "kind": "bool",
+            "default": false,
+            "hint": "Selecting the current workspace again takes you back.",
+            "id": "desktop.auto_back_and_forth",
+            "synonyms": "auto back and forth"
+          }
+        ]
+      },
+      {
+        "title": "Workspace transitions",
+        "rows": [
+          {
+            "key": "animations.workspace.enabled",
+            "title": "Animate workspace changes",
+            "kind": "bool",
+            "default": false,
+            "id": "desktop.animations.workspace.enabled",
+            "synonyms": "animations workspace enabled"
+          },
+          {
+            "key": "animations.workspace.style",
+            "title": "Transition style",
+            "kind": "choice",
+            "default": "slide-fade",
+            "choices": [
+              {
+                "value": "fade",
+                "label": "fade"
+              },
+              {
+                "value": "slide",
+                "label": "slide"
+              },
+              {
+                "value": "slide-fade",
+                "label": "slide fade"
+              }
+            ],
+            "id": "desktop.animations.workspace.style",
+            "synonyms": "animations workspace style"
+          },
+          {
+            "key": "animations.workspace.duration",
+            "title": "Transition duration",
+            "kind": "slider",
+            "default": 220,
+            "min": 0,
+            "max": 1000,
+            "unit": " ms",
+            "suffix": "ms",
+            "id": "desktop.animations.workspace.duration",
+            "synonyms": "animations workspace duration"
+          },
+          {
+            "key": "transition.enabled",
+            "title": "Water transition overlay",
+            "kind": "bool",
+            "default": false,
+            "hint": "The water overlay takes priority over the simple transition above.",
+            "id": "desktop.transition.enabled",
+            "synonyms": "transition enabled"
+          }
+        ]
       }
     ]
   },
   {
     "id": "motion",
-    "title": "Motion & effects",
+    "title": "Animations",
     "description": "Adjust movement with presets and simple controls. Changes apply when you save.",
     "groups": [
       {
@@ -209,7 +435,9 @@
             "key": "animations.enabled",
             "title": "Window animations",
             "kind": "bool",
-            "default": true
+            "default": true,
+            "id": "desktop.animations.enabled",
+            "synonyms": "animations enabled"
           },
           {
             "key": "animations.preset",
@@ -346,7 +574,9 @@
                 "workspace.style": "fade"
               }
             },
-            "hint": "Choose a complete feel. Resets timing adjustments made here."
+            "hint": "Choose a complete feel. Resets timing adjustments made here.",
+            "id": "desktop.animations.preset",
+            "synonyms": "animations preset"
           },
           {
             "key": "animations.slowdown",
@@ -356,14 +586,18 @@
             "min": 25,
             "max": 300,
             "scale": 100,
-            "unit": "%"
+            "unit": "%",
+            "id": "desktop.animations.slowdown",
+            "synonyms": "speed fast slow animation duration"
           },
           {
             "key": "water_effects",
             "title": "Water effects",
             "kind": "bool",
             "default": true,
-            "hint": "Enables TideWM’s liquid effects, including water transitions and window sway."
+            "hint": "Enables TideWM’s liquid effects, including water transitions and window sway.",
+            "id": "desktop.water_effects",
+            "synonyms": "water effects"
           }
         ]
       },
@@ -378,7 +612,9 @@
             "min": 0,
             "max": 1000,
             "unit": " ms",
-            "suffix": "ms"
+            "suffix": "ms",
+            "id": "desktop.animations.open.duration",
+            "synonyms": "animations open duration"
           },
           {
             "key": "animations.close.duration",
@@ -388,7 +624,9 @@
             "min": 0,
             "max": 1000,
             "unit": " ms",
-            "suffix": "ms"
+            "suffix": "ms",
+            "id": "desktop.animations.close.duration",
+            "synonyms": "animations close duration"
           },
           {
             "key": "animations.movement.duration",
@@ -398,7 +636,9 @@
             "min": 0,
             "max": 1000,
             "unit": " ms",
-            "suffix": "ms"
+            "suffix": "ms",
+            "id": "desktop.animations.movement.duration",
+            "synonyms": "animations movement duration"
           },
           {
             "key": "viscosity",
@@ -408,64 +648,19 @@
             "min": 0,
             "max": 400,
             "scale": 100,
-            "unit": "%"
+            "unit": "%",
+            "id": "desktop.viscosity",
+            "synonyms": "viscosity"
           }
-        ]
-      },
-      {
-        "title": "Workspace transitions",
-        "rows": [
-          {
-            "key": "animations.workspace.enabled",
-            "title": "Animate workspace changes",
-            "kind": "bool",
-            "default": false
-          },
-          {
-            "key": "animations.workspace.style",
-            "title": "Transition style",
-            "kind": "choice",
-            "default": "slide-fade",
-            "choices": [
-              {
-                "value": "fade",
-                "label": "fade"
-              },
-              {
-                "value": "slide",
-                "label": "slide"
-              },
-              {
-                "value": "slide-fade",
-                "label": "slide fade"
-              }
-            ]
-          },
-          {
-            "key": "animations.workspace.duration",
-            "title": "Transition duration",
-            "kind": "slider",
-            "default": 220,
-            "min": 0,
-            "max": 1000,
-            "unit": " ms",
-            "suffix": "ms"
-          },
-          {
-            "key": "transition.enabled",
-            "title": "Water transition overlay",
-            "kind": "bool",
-            "default": false,
-            "hint": "The water overlay takes priority over the simple transition above."
-          }
-        ]
+        ],
+        "advanced": true
       }
     ]
   },
   {
-    "id": "input",
-    "title": "Keyboard & touchpad",
-    "description": "Pick your keyboard layouts, test repeat speed and adjust touchpad behaviour.",
+    "id": "keyboard",
+    "title": "Keyboard",
+    "description": "Choose input languages and test keyboard repeat.",
     "groups": [
       {
         "title": "Keyboard",
@@ -474,7 +669,9 @@
             "key": "input.xkb_layout",
             "title": "Keyboard layouts",
             "kind": "layouts",
-            "default": "us"
+            "default": "us",
+            "id": "desktop.input.xkb_layout",
+            "synonyms": "language layout russian english keyboard"
           },
           {
             "key": "input.repeat_delay",
@@ -483,7 +680,9 @@
             "default": 200,
             "min": 100,
             "max": 1000,
-            "unit": " ms"
+            "unit": " ms",
+            "id": "desktop.input.repeat_delay",
+            "synonyms": "input repeat delay"
           },
           {
             "key": "input.repeat_rate",
@@ -492,34 +691,40 @@
             "default": 25,
             "min": 1,
             "max": 80,
-            "unit": " keys/s"
+            "unit": " keys/s",
+            "id": "desktop.input.repeat_rate",
+            "synonyms": "repeat typing speed"
           }
         ]
-      },
+      }
+    ]
+  },
+  {
+    "id": "mouse",
+    "title": "Mouse & pointer",
+    "description": "Pointer visibility. Window focus behavior is available on the Windows page.",
+    "groups": [
       {
-        "title": "Focus",
+        "title": "Pointer",
         "rows": [
-          {
-            "key": "input.focus_follows_mouse",
-            "title": "Focus windows under the pointer",
-            "kind": "bool",
-            "default": true
-          },
-          {
-            "key": "input.unfocus_on_empty",
-            "title": "Unfocus over empty desktop",
-            "kind": "bool",
-            "default": false
-          },
           {
             "key": "cursor_always_visible",
             "title": "Keep the pointer visible",
             "kind": "bool",
             "default": false,
-            "hint": "Overrides apps that hide their pointer while typing."
+            "hint": "Overrides apps that hide their pointer while typing.",
+            "id": "desktop.cursor_always_visible",
+            "synonyms": "cursor always visible"
           }
         ]
-      },
+      }
+    ]
+  },
+  {
+    "id": "touchpad",
+    "title": "Touchpad",
+    "description": "Touchpad settings use the device defaults until you choose an override.",
+    "groups": [
       {
         "title": "Touchpad",
         "rows": [
@@ -528,35 +733,45 @@
             "title": "Tap to click",
             "kind": "bool",
             "default": null,
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.tap_to_click",
+            "synonyms": "input touchpad tap to click"
           },
           {
             "key": "input.touchpad.tap_and_drag",
             "title": "Tap and drag",
             "kind": "bool",
             "default": null,
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.tap_and_drag",
+            "synonyms": "input touchpad tap and drag"
           },
           {
             "key": "input.touchpad.disable_while_typing",
             "title": "Disable while typing",
             "kind": "bool",
             "default": null,
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.disable_while_typing",
+            "synonyms": "input touchpad disable while typing"
           },
           {
             "key": "input.touchpad.natural_scroll",
             "title": "Natural scrolling",
             "kind": "bool",
             "default": null,
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.natural_scroll",
+            "synonyms": "input touchpad natural scroll"
           },
           {
             "key": "input.touchpad.left_handed",
             "title": "Left-handed buttons",
             "kind": "bool",
             "default": null,
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.left_handed",
+            "synonyms": "input touchpad left handed"
           },
           {
             "key": "input.touchpad.accel_speed",
@@ -567,7 +782,9 @@
             "max": 100,
             "scale": 100,
             "unit": "%",
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.accel_speed",
+            "synonyms": "input touchpad accel speed"
           },
           {
             "key": "input.touchpad.accel_profile",
@@ -584,7 +801,9 @@
                 "label": "flat"
               }
             ],
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.accel_profile",
+            "synonyms": "input touchpad accel profile"
           },
           {
             "key": "input.touchpad.click_method",
@@ -601,7 +820,9 @@
                 "label": "Number of fingers"
               }
             ],
-            "deviceDefault": true
+            "deviceDefault": true,
+            "id": "desktop.input.touchpad.click_method",
+            "synonyms": "input touchpad click method"
           }
         ],
         "hint": "Applies to physical touchpads. Devices without this capability are unaffected."

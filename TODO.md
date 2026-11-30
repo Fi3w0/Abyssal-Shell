@@ -29,6 +29,50 @@ New issues join this queue; finish the whole queue before stopping.
 12. [x] First standalone Qt settings app: themes, wallpapers, shortcuts, TideWM
     files, updates, notifications, idle, Account and startup apps. See settings/README.md
     for the working scope and the remaining dedicated compositor/widget forms.
+13. [x] Keep Expert reachable in small Settings windows with mouse-wheel and
+    keyboard navigation at all densities.
+14. [x] Panel settings select the visible display, add panels on free edges,
+    and apply saved thickness/surface changes to the live shell. Fixed lazy
+    layout reloads; verified with an actual panel in isolated nested TideWM.
+15. [x] Redesign Expert config editing: searchable file browser and content
+    results, a viewport-sized editor with its own scrollbars, line numbers,
+    literal/case-sensitive find, wrapping and go-to-line. Drafts and protected
+    saves retained; tested at both sizes/all densities and in nested TideWM.
+16. [x] Custom Bash shortcuts and a searchable action picker: separate desktop
+    and application lists, multiline commands and arbitrary TideWM actions.
+    Preserve quoted scripts/comments; saving never runs the command.
+17. [x] Implement the AngelOS review improvements: setting search/history,
+    focused pages, undo/revert/reset/review, embedded widgets, local previews,
+    shortcut refinement, bounded controls, Home/setup presets and system pages.
+    Display scale/arrangement/rotation have nested-verified timed rollback;
+    resolution/disable gaps are in TideWM's own ordered TODO. Scope and evidence:
+    settings/docs/STATUS.md. Wider 47-page inventory remains separate.
+
+18. [x] Repair explicit preview playback: Reduce motion must not cancel a user
+    pressing Play. Notification and volume previews now replay visibly, animate
+    entrance/exit and expire; regression tests click every preview with Reduce
+    motion on/off and verify that playing never changes saved configuration.
+    Fixed wide Scroll columns clipping the animated sample out of view; the
+    regression now checks viewport intersection using a 0.94 tile proportion.
+19. [x] Task manager window chooser: a grouped app opens titled live thumbnails
+    (Alt+Tab's capture path) beside its icon instead of cycling blindly, with
+    hover previews, arrow/Tab selection, per-window close and exact-window
+    activation; open task popups keep auto-hide panels revealed. Offscreen
+    regressions plus a live check on the running session captured two real
+    windows. The nested compositor only shows the icon fallback there because
+    it has no working EGL/screencopy. Evidence:
+    ~/.cache/abyssal-settings-review/task-live.
+
+
+20. [x] Approved visual refinement: 14px primary labels / 12px hints,
+    compact expandable Windows preview, collapsible keyboard-accessible
+    navigation with automatic category reveal. Added Window rules: ordered
+    list/source, responsive editor, conditions/actions, explicit Do not change,
+    opening-time labels, protected per-rule drafts and undo. Literal conditions
+    and supported scalar actions have forms; expressions, regex and nested
+    decoration overrides remain preserved in Expert. Verified offscreen and in
+    isolated nested TideWM, including a real Kitty opening floating and pinned.
+    Evidence: ~/.cache/abyssal-settings-review/visual-refinement.
 
 Decided with Fiw on 2026-10-21. Discuss the design of each item before
 building it. The installer and the settings app are tracked separately.
@@ -58,7 +102,7 @@ the shell builds nothing (binds go in the user's TideWM config, not here).
 | 5 · live overview | the overview itself | nothing; the panel's workspace widget can open it with `toggle-overview` |
 | 6 · more workspace animations | the styles | a picker in the settings app (Layer 1 step 5) |
 | Already shipped (0.90.166) · IPC geometry, `layers`, `focused-output`, output/mode/engine/scroll events | done | replace polling with `tidectl subscribe` (outputs, modes, Scroll strip); show a mode indicator; use `layers` in diagnostics |
-| Known TideWM bugs (screenshot cursor, `wl_surface.enter`) | the fixes | nothing; report anything else Abyssal hits to TideWM's TODO |
+| Known TideWM bugs (screenshot cursor, `wl_surface.enter`, oversized per-window capture canvas) | the fixes | nothing; report anything else Abyssal hits to TideWM's TODO |
 
 ### Layer 1 — settings app rework (start here)
 
@@ -77,15 +121,18 @@ good-looking, following the active theme, without the odd options.
        Theme/panel presets now save/load and import/export; inline HSV/hex
        editing, contrast checks and palette/layout previews are implemented.
        Fiw's 47-page coverage map: settings/docs/SETTINGS-MAP.md.
-4. [ ] Search across every setting, with synonyms and recent searches.
-       Desktop rows and shortcuts are searchable; global indexing/history remain.
+4. [x] Search the implemented settings with synonyms and recent searches.
+       Shared row index, jump/highlight, widget contexts and Expert fallback.
 5. [ ] Window and workspace pages drive TideWM through Wave/IPC (engine,
        Scroll widths/presets/centering, animations, binds), validated before
        writing, never Plasma config.
        Engine/layout, Scroll widths/presets/centring, gaps/decorations, motion,
        input and shortcut forms now save through validated Wave edits. Tested
-       against the installed TideWM in an isolated nested session. Window rules,
-       display arrangement and remaining compositor controls still need forms.
+       against TideWM in an isolated nested session. Window rules now have a
+       responsive graphical editor for literal conditions and scalar actions;
+       complex expressions/decorations and remaining compositor controls still
+       need specialised forms. Display arrangement, scale
+       and rotation now have forms and nested-verified timed rollback.
 
 ### Layer 2 — system pieces
 

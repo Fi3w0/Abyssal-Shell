@@ -14,6 +14,7 @@ Singleton {
     property var    cpuHistory: []
     property int    ramUsedMb: 0
     property int    ramTotalMb: 1
+    property int    _ramTotalKb: 0
     property real   cpuTemp: 0
     property string netType: ""        // "wifi" | "ethernet" | ""
     property string netName: ""
@@ -35,46 +36,66 @@ Singleton {
 
     property var _prevCpu: []
 
+    // One short-lived shell per tick for everything the bar polls: /proc is
+    // read with shell builtins (no awk/cat forks), and the same process walks
+    // hwmon for the CPU temperature. Keeps the 5 s cadence at one spawn.
     Process {
-        id: cpuProc
-        command: ["awk", "/^cpu /{print $2,$3,$4,$5,$6,$7,$8}", "/proc/stat"]
-        stdout: SplitParser {
-            onRead: data => {
-                const f = data.trim().split(" ").map(Number)
-                if (root._prevCpu.length === 7) {
-                    const total = f.reduce((a, b) => a + b, 0)
-                    const pTotal = root._prevCpu.reduce((a, b) => a + b, 0)
-                    const dt = total - pTotal
-                    root.cpuPct = dt > 0 ? Math.round((1 - (f[3] - root._prevCpu[3]) / dt) * 100) : 0
-                    const hist = root.cpuHistory.slice()
-                    hist.push(root.cpuPct)
-                    if (hist.length > 40) hist.shift()
-                    root.cpuHistory = hist
-                }
-                root._prevCpu = f
-            }
-        }
+        id: statsProc
+        command: ["sh", "-c", `read -r cpu < /proc/stat; echo "cpu:$cpu"
+while read -r key value _; do
+    case "$key" in
+        MemTotal:|MemAvailable:) echo "$key $value" ;;
+    esac
+done < /proc/meminfo
+t=""
+for n in k10temp coretemp cpu_thermal soc_thermal thinkpad acpitz; do
+    for h in /sys/class/hwmon/*; do
+        read -r hn < "$h/name" 2>/dev/null || continue
+        [ "$hn" = "$n" ] || continue
+        read -r v < "$h/temp1_input" 2>/dev/null || continue
+        [ -n "$v" ] && [ "$v" -gt 0 ] && { t=$((v/1000)); break 2; }
+    done
+done
+if [ -z "$t" ]; then
+    for z in /sys/class/thermal/thermal_zone*; do
+        read -r ty < "$z/type" 2>/dev/null || continue
+        case "$ty" in
+            x86_pkg_temp|*cpu*|*CPU*|*pkg*|*soc*)
+                read -r v < "$z/temp" 2>/dev/null || continue
+                [ -n "$v" ] && [ "$v" -gt 0 ] && { t=$((v/1000)); break; } ;;
+        esac
+    done
+fi
+[ -n "$t" ] && echo "temp:$t"`]
+        stdout: SplitParser { onRead: line => root.readStats(line) }
     }
 
-    Process {
-        id: ramProc
-        command: ["awk", "/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{print int((t-a)/1024), int(t/1024)}", "/proc/meminfo"]
-        stdout: SplitParser {
-            onRead: data => {
-                const p = data.trim().split(" ")
-                root.ramUsedMb = parseInt(p[0]) || 0
-                root.ramTotalMb = parseInt(p[1]) || 1
+    function readStats(line) {
+        if (line.startsWith("cpu:")) {
+            // user nice system idle iowait irq softirq
+            const f = line.slice(4).trim().split(/\s+/).slice(1, 8).map(Number)
+            if (f.length !== 7 || f.some(n => !Number.isFinite(n))) return
+            if (root._prevCpu.length === 7) {
+                const total = f.reduce((a, b) => a + b, 0)
+                const pTotal = root._prevCpu.reduce((a, b) => a + b, 0)
+                const dt = total - pTotal
+                root.cpuPct = dt > 0 ? Math.round((1 - (f[3] - root._prevCpu[3]) / dt) * 100) : 0
+                const hist = root.cpuHistory.slice()
+                hist.push(root.cpuPct)
+                if (hist.length > 40) hist.shift()
+                root.cpuHistory = hist
             }
-        }
-    }
-
-    // CPU temperature straight from sysfs: hwmon by chip name first (hwmonN
-    // is not stable across boots), then CPU-looking thermal zones.
-    Process {
-        id: tempProc
-        command: ["sh", "-c", 'for n in k10temp coretemp cpu_thermal soc_thermal thinkpad acpitz; do for h in /sys/class/hwmon/*; do read -r hn < "$h/name" 2>/dev/null || continue; [ "$hn" = "$n" ] || continue; read -r t < "$h/temp1_input" 2>/dev/null || continue; [ -n "$t" ] && [ "$t" -gt 0 ] && { echo $((t/1000)); exit 0; }; done; done; for z in /sys/class/thermal/thermal_zone*; do read -r ty < "$z/type" 2>/dev/null || continue; case "$ty" in x86_pkg_temp|*cpu*|*CPU*|*pkg*|*soc*) read -r t < "$z/temp" 2>/dev/null || continue; [ -n "$t" ] && [ "$t" -gt 0 ] && { echo $((t/1000)); exit 0; }; ;; esac; done']
-        stdout: SplitParser {
-            onRead: data => { const v = parseFloat(data); if (v > 0) root.cpuTemp = v }
+            root._prevCpu = f
+        } else if (line.startsWith("MemTotal:")) {
+            const total = parseInt(line.split(/\s+/)[1]) || 0
+            root._ramTotalKb = total
+            if (total > 0) root.ramTotalMb = Math.max(1, Math.floor(total / 1024))
+        } else if (line.startsWith("MemAvailable:")) {
+            const available = parseInt(line.split(/\s+/)[1]) || 0
+            root.ramUsedMb = Math.max(0, Math.floor((root._ramTotalKb - available) / 1024))
+        } else if (line.startsWith("temp:")) {
+            const v = parseFloat(line.slice(5))
+            if (v > 0) root.cpuTemp = v
         }
     }
 
@@ -145,9 +166,7 @@ Singleton {
     }
 
     function refreshFast() {
-        cpuProc.running = true
-        ramProc.running = true
-        tempProc.running = true
+        if (!statsProc.running) statsProc.running = true
     }
 
     function refresh() {
@@ -156,8 +175,8 @@ Singleton {
         recProc.running = true
     }
 
-    // 5 s, not 3: each tick is three short-lived processes (awk, awk and a
-    // shell loop over /sys/class/hwmon); 3 s was a flat 1 spawn/s forever.
+    // 5 s, not 3: each tick starts one short-lived shell (CPU, memory and the
+    // hwmon temperature walk). 3 s was a flat 1 spawn/s forever.
     Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refreshFast() }
     Timer {
         interval: 10000; running: true; repeat: true; triggeredOnStart: true

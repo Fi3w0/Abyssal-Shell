@@ -8,7 +8,7 @@ C.Button {
     padding: 8 * Theme.density
     hoverEnabled: true
     font.family: Theme.fontFamily
-    font.pixelSize: 11
+    font.pixelSize: Theme.captionSize
     opacity: enabled ? 1 : 0.5
     contentItem: Text {
         text: control.text

@@ -4,12 +4,14 @@ import QtQuick.Controls as C
 C.Switch {
     id: control
     padding: 4
-    implicitWidth: 42
+    implicitWidth: Math.max(42, contentItem.implicitWidth + leftPadding + rightPadding)
+    font.family: Theme.fontFamily
+    font.pixelSize: Theme.captionSize
     implicitHeight: 28 * Theme.density
     hoverEnabled: true
     opacity: enabled ? 1 : 0.5
     indicator: Rectangle {
-        x: (control.width - width) / 2
+        x: control.text ? control.leftPadding : (control.width - width) / 2
         y: (control.height - height) / 2
         width: 34
         height: 20
@@ -29,5 +31,5 @@ C.Switch {
         }
         Behavior on color { ColorAnimation { duration: Theme.duration } }
     }
-    contentItem: Item {}
+    contentItem: Text { text: control.text; font: control.font; color: Theme.text; leftPadding: text ? 44 : 0; verticalAlignment: Text.AlignVCenter }
 }

@@ -94,6 +94,13 @@ per configured output. Changes involving videos animate a captured wallpaper
 frame into the new background using the selected transition recipe. These captures contain only the wallpaper,
 and are temporary. No additional wallpaper application is required.
 
+On TideWM, a visible fullscreen or maximized window pauses the video on its
+monitor, like KDE's video wallpaper. Leaving that state resumes the same
+player and playback position; wallpapers are kept loaded. Other monitors
+continue playing. Set `"pauseWhenCovered": false` in `wallpaper.json` to keep
+videos running while covered. Hidden-surface auto-pause remains enabled.
+Pausing reduces playback work; it does not promise to release decoder VRAM.
+
 The visual study in `design/` includes sample data and illustrates a broader
 direction; its sample layout is not installed over your actual panels.
 
@@ -112,3 +119,18 @@ wave recipe; omit the path to select that recipe for future changes.
 Incoming videos currently switch when ready, without an overlay transition,
 to avoid a first-frame callback stall observed in TideWM. Image changes,
 including changes from a video snapshot, support the transition recipes.
+
+### Notifications linked to windows
+
+With the new TideWM activation IPC build, `scripts/tide-notify "Claude" "Done"`
+resolves its parent process to a live window and sends a normal desktop
+notification. Click the popup to reveal that exact window in the active engine.
+Use `--window-id ID` when a shared terminal server or multiplexer makes PID
+resolution ambiguous. The helper requires Python 3, `tidectl` and `notify-send`.
+No Claude hooks are installed automatically.
+
+Other producers can supply the string hint `x-tidewm-window-id`, or
+`x-tidewm-app-id` for MRU app activation. A standard desktop-entry identity also
+provides app activation when it exactly matches a known live app ID. An app's
+own notification action takes priority. Notifications restored from disk remain
+non-clickable because an old compositor's numeric window ID may be reused.

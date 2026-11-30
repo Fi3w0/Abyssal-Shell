@@ -10,7 +10,7 @@ C.TextField {
     selectionColor: Theme.glowSoft
     selectedTextColor: Theme.text
     font.family: Theme.fontFamily
-    font.pixelSize: 12
+    font.pixelSize: Theme.bodySize
     selectByMouse: true
     opacity: enabled ? 1 : 0.5
     background: Rectangle {

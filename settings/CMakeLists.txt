@@ -5,9 +5,23 @@ configure_file(org.abyssal.Settings.desktop.in org.abyssal.Settings.desktop @ONL
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 Network)
-set(SETTINGS_CORE src/ConfigStore.cpp src/ConfigStore.h src/DesktopSettings.cpp src/Presets.cpp src/WaveSettings.cpp src/WaveSettings.h)
+set(SETTINGS_CORE src/WindowRules.cpp src/ConfigStore.cpp src/ConfigStore.h src/DraftHistory.cpp src/SettingsModel.cpp src/PanelWidgets.cpp src/BindingRows.cpp src/SetupPresets.cpp src/SystemSettings.cpp src/DisplaySettings.cpp src/ConfigSearch.cpp src/ShortcutCommands.cpp src/DesktopSettings.cpp src/Presets.cpp src/WaveSettings.cpp src/WaveSettings.h)
 qt_add_executable(abyssal-settings src/main.cpp ${SETTINGS_CORE})
 set(SETTINGS_UI_FILES
+  qml/DepthSettings.qml
+  qml/WindowRulesPage.qml
+  registry/rules.json
+  qml/BehaviorPreview.qml
+  qml/InlinePreview.qml
+  qml/Navigation.qml
+  qml/SearchResults.qml
+  qml/ChangesDialog.qml
+  qml/WidgetEditor.qml
+  qml/HomePage.qml
+  qml/SetupPage.qml
+  qml/SystemPage.qml
+  qml/DisplaysPage.qml
+  qml/ConfigFilesPage.qml
   qml/ThemePage.qml
   qml/ThemePreview.qml
   qml/ColourEditor.qml
@@ -17,10 +31,13 @@ set(SETTINGS_UI_FILES
   qml/StartupPage.qml
   qml/ShortcutRecorder.qml
   qml/ShortcutEditor.qml
+  qml/ShortcutActionPicker.qml
   qml/ShortcutsPage.qml
+  registry/settings.json
   registry/desktop.json
   qml/DesktopPage.qml
   qml/EnginePicker.qml
+  qml/LayoutModeCard.qml
   qml/WidthPresets.qml
   qml/KeyboardLayouts.qml
   qml/Avatar.qml
@@ -71,13 +88,19 @@ include(CTest)
 if(BUILD_TESTING)
  find_package(Qt6 REQUIRED COMPONENTS Test)
  qt_add_executable(settings-test tests/config_test.cpp tests/config_test.h ${SETTINGS_CORE})
- qt_add_resources(settings-test registry PREFIX / FILES registry/desktop.json)
+ qt_add_resources(settings-test registry PREFIX / FILES registry/desktop.json registry/settings.json registry/rules.json)
  target_link_libraries(settings-test PRIVATE Qt6::Quick Qt6::Test)
  add_test(NAME settings-store COMMAND settings-test)
  qt_add_executable(settings-ui-test tests/ui_test.cpp ${SETTINGS_CORE})
  qt_add_resources(settings-ui-test ui_test PREFIX / FILES ${SETTINGS_UI_FILES})
  target_compile_definitions(settings-ui-test PRIVATE SETTINGS_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
- target_link_libraries(settings-ui-test PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+ target_link_libraries(settings-ui-test PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Test)
  add_test(NAME settings-ui COMMAND settings-ui-test)
  set_tests_properties(settings-ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ qt_add_executable(settings-depth-test tests/depth_test.cpp ${SETTINGS_CORE})
+ qt_add_resources(settings-depth-test depth_ui PREFIX / FILES ${SETTINGS_UI_FILES})
+ target_compile_definitions(settings-depth-test PRIVATE SETTINGS_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+ target_link_libraries(settings-depth-test PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Test)
+ add_test(NAME settings-depth COMMAND settings-depth-test)
+ set_tests_properties(settings-depth PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
