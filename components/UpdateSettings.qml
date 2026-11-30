@@ -50,14 +50,16 @@ ColumnLayout {
         }
         Text { text: "Flatpak"; color: Theme.subtext; font { family: Theme.font; pixelSize: 12 } }
         Switch { checked: UpdateConfig.flatpak; onToggled: UpdateConfig.set("flatpak", !UpdateConfig.flatpak) }
+        Text { visible: UpdateConfig.detected.firmware || !UpdateConfig.firmware; text: "Firmware (fwupd)"; color: Theme.subtext; font { family: Theme.font; pixelSize: 12 } }
+        Switch { visible: UpdateConfig.detected.firmware || !UpdateConfig.firmware; checked: UpdateConfig.firmware; onToggled: UpdateConfig.set("firmware", !UpdateConfig.firmware) }
         Text { visible: UpdateConfig.arch; text: "AUR packages"; color: Theme.subtext; font { family: Theme.font; pixelSize: 12 } }
         Switch { visible: UpdateConfig.arch; checked: UpdateConfig.includeAur; onToggled: UpdateConfig.set("includeAur", !UpdateConfig.includeAur) }
-        Text { visible: UpdateConfig.arch && !["paru", "yay"].includes(UpdateConfig.manager); text: "AUR helper"; color: Theme.subtext; font { family: Theme.font; pixelSize: 12 } }
+        Text { visible: UpdateConfig.arch && !["paru", "yay", "pikaur"].includes(UpdateConfig.manager); text: "AUR helper"; color: Theme.subtext; font { family: Theme.font; pixelSize: 12 } }
         OptionPicker {
-            visible: UpdateConfig.arch && !["paru", "yay"].includes(UpdateConfig.manager)
+            visible: UpdateConfig.arch && !["paru", "yay", "pikaur"].includes(UpdateConfig.manager)
             enabled: UpdateConfig.includeAur
             Layout.fillWidth: true
-            options: [{ value: "auto", label: "Automatic" }, { value: "paru", label: "paru" }, { value: "yay", label: "yay" }]
+            options: [{ value: "auto", label: "Automatic" }, { value: "paru", label: "paru" }, { value: "yay", label: "yay" }, { value: "pikaur", label: "pikaur" }]
             selectedValue: UpdateConfig.aurHelper
             onPicked: v => UpdateConfig.set("aurHelper", v)
         }

@@ -32,11 +32,12 @@ Singleton {
     readonly property color danger:  c.danger
     readonly property color success: c.success
 
-    // ── Glass ───────────────────────────────────────────────────────────
+    // ── Glass & Drowned Archive tokens ──────────────────────────────────
     // Island fill; TideWM's layer_rule blur frosts what is behind it.
     readonly property real  glassOpacity: t.glass
     readonly property color glass:        alpha(base, glassOpacity)
     readonly property color glassStrong:  alpha(base, t.glassStrong)
+    readonly property color backdropTop:  t.backdropTop || mix(base, accent, 0.14)
     readonly property color hairline:     c.hairline
     readonly property color hover:        c.hover
     readonly property color accentSoft:   c.accentSoft
@@ -44,6 +45,11 @@ Singleton {
     readonly property color controlEdge:  c.controlEdge
     readonly property int popupRadius: t.popupRadius
     readonly property int controlRadius: t.controlRadius
+    readonly property int archiveRadius: square ? 3 : 7
+    readonly property int archiveGroupRadius: square ? 3 : 10
+    readonly property color archiveDeep: alpha(crust, 0.72)
+    readonly property color archiveGlass: alpha(text, 0.03)
+    readonly property color archiveGlowEdge: alpha(accent, 0.36)
 
     // ── Type ────────────────────────────────────────────────────────────
     readonly property var availableFonts: Qt.fontFamilies()
@@ -57,5 +63,10 @@ Singleton {
 
     function alpha(c, a) {
         return Qt.rgba(c.r, c.g, c.b, a)
+    }
+    function mix(a, b, amount) {
+        return Qt.rgba(a.r * (1 - amount) + b.r * amount,
+                       a.g * (1 - amount) + b.g * amount,
+                       a.b * (1 - amount) + b.b * amount, 1)
     }
 }

@@ -14,27 +14,30 @@ Singleton {
     property bool writable: false
     property string error: ""
     property var pending: ({})
-    property var detected: ({ managers: [], flatpak: false, dnfRepos: [] })
+    property var detected: ({ managers: [], flatpak: false, firmware: false, dnfRepos: [] })
     readonly property int intervalMinutes: typeof data.intervalMinutes === "number"
         ? Math.max(0, Math.min(10080, Math.round(data.intervalMinutes))) : 60
     readonly property bool automatic: intervalMinutes > 0
     readonly property string manager: data.manager || "auto"
     readonly property bool flatpak: data.flatpak !== false
+    readonly property bool firmware: data.firmware !== false
+    readonly property string viewMode: data.viewMode === "extended" ? "extended" : "compact"
+    readonly property var ignore: Array.isArray(data.ignore) ? data.ignore : []
     readonly property bool includeAur: data.includeAur !== false
     readonly property string aurHelper: data.aurHelper || "auto"
     readonly property string dnfRepoMode: data.dnfRepoMode || "all"
     readonly property var dnfRepos: data.dnfRepos || []
     readonly property bool onStartup: data.onStartup !== false
     readonly property bool afterTransactions: data.afterTransactions !== false
-    readonly property var sourcePolicy: ({ manager: manager, flatpak: flatpak, includeAur: includeAur,
+    readonly property var sourcePolicy: ({ manager: manager, flatpak: flatpak, firmware: firmware, includeAur: includeAur,
         aurHelper: aurHelper, dnfRepoMode: dnfRepoMode, dnfRepos: dnfRepos })
-    readonly property bool arch: ["pacman", "paru", "yay"].includes(manager)
+    readonly property bool arch: ["pacman", "paru", "yay", "pikaur"].includes(manager)
         || manager === "auto" && (detected.managers || []).includes("pacman")
     readonly property bool fedora: ["dnf", "dnf4", "dnf5"].includes(manager)
         || manager === "auto" && (detected.managers || []).some(m => m.startsWith("dnf"))
     readonly property var names: ({ auto: "Automatic", none: "No system packages", portage: "Portage",
-        pacman: "pacman", paru: "paru + pacman", yay: "yay + pacman", dnf: "DNF (automatic)",
-        dnf5: "DNF5", dnf4: "DNF4", apt: "APT", xbps: "XBPS" })
+        pacman: "pacman", paru: "paru + pacman", yay: "yay + pacman", pikaur: "pikaur + pacman",
+        dnf: "DNF (automatic)", dnf5: "DNF5", dnf4: "DNF4", apt: "APT", xbps: "XBPS", zypper: "Zypper" })
     readonly property var managerChoices: {
         const ids = ["auto"].concat(detected.managers || [], ["none"])
         if (!ids.includes(manager)) ids.push(manager)
@@ -45,10 +48,20 @@ Singleton {
 
     function set(key, value) {
         if (!writable) return
+        const prevPolicy = JSON.stringify(sourcePolicy)
         data = Object.assign({}, data, { [key]: value })
         pending = Object.assign({}, pending, { [key]: value })
-        optionsChanged()
+        if (JSON.stringify(sourcePolicy) !== prevPolicy || ["intervalMinutes", "onStartup", "afterTransactions"].includes(key))
+            optionsChanged()
         saveDelay.restart()
+    }
+    function ignorePackage(name) {
+        if (!name || ignore.includes(name)) return
+        set("ignore", ignore.concat([name]))
+    }
+    function unignorePackage(name) {
+        if (!name || !ignore.includes(name)) return
+        set("ignore", ignore.filter(x => x !== name))
     }
     function flush() {
         if (writer.running || !Object.keys(pending).length) return

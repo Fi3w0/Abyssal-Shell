@@ -68,7 +68,7 @@ def settings():
         return {}
 
 
-MANAGERS = {"auto", "none", "portage", "pacman", "paru", "yay", "dnf", "dnf5", "dnf4", "apt", "xbps"}
+MANAGERS = {"auto", "none", "portage", "pacman", "paru", "yay", "pikaur", "dnf", "dnf5", "dnf4", "apt", "xbps", "zypper"}
 
 
 def configure(changes):
@@ -77,12 +77,16 @@ def configure(changes):
         raise ValueError("Settings must be an object")
     for key, value in changes.items():
         valid = (key == "intervalMinutes" and type(value) is int and 0 <= value <= 10080
-                 or key in ("onStartup", "afterTransactions", "includeAur", "flatpak") and type(value) is bool
+                 or key in ("onStartup", "afterTransactions", "includeAur", "flatpak", "firmware") and type(value) is bool
+                 or key == "viewMode" and value in ("compact", "extended")
                  or key == "manager" and isinstance(value, str) and value in MANAGERS
-                 or key == "aurHelper" and value in ("auto", "paru", "yay")
+                 or key == "aurHelper" and value in ("auto", "paru", "yay", "pikaur")
                  or key == "dnfRepoMode" and value in ("all", "selected")
                  or key == "dnfRepos" and isinstance(value, list)
-                 and all(isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.:+/-]*", v) for v in value))
+                 and all(isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.:+/-]*", v) for v in value)
+                 or key == "ignore" and isinstance(value, list)
+                 and all(isinstance(v, str) and 0 < len(v) <= 200 and not v.startswith("-")
+                         and re.fullmatch(r"[A-Za-z0-9_@.+:/?*[\]-]+", v) for v in value))
         if not valid:
             raise ValueError("Invalid update setting: " + key)
     try:
@@ -141,22 +145,24 @@ def aur_helper(cfg=None):
     cfg = cfg or settings()
     if not cfg.get("includeAur", True):
         return None
-    choice = cfg.get("manager") if cfg.get("manager") in ("paru", "yay") else cfg.get("aurHelper", "auto")
+    choice = cfg.get("manager") if cfg.get("manager") in ("paru", "yay", "pikaur") else cfg.get("aurHelper", "auto")
     if choice != "auto":
         if not have(choice):
             raise RuntimeError("Selected AUR helper is not installed: " + choice)
         return choice
-    return next((h for h in ("paru", "yay") if have(h)), None)
+    return next((h for h in ("paru", "yay", "pikaur") if have(h)), None)
 
 
 def capabilities():
     managers = ["portage"] if have("emerge") and have("portageq") and have("git") else []
-    managers += [v for v in ("pacman", "paru", "yay") if have(v) and have("pacman")]
+    managers += [v for v in ("pacman", "paru", "yay", "pikaur") if have(v) and have("pacman")]
     managers += [v for v in ("dnf", "dnf5", "dnf4") if have(v)]
     if have("apt") and os.path.isdir("/var/lib/dpkg"):
         managers.append("apt")
     if have("xbps-install"):
         managers.append("xbps")
+    if have("zypper"):
+        managers.append("zypper")
     repos = []
     if any(v in managers for v in ("dnf", "dnf5", "dnf4")):
         tool = dnf_tool({"manager": "auto"})
@@ -174,7 +180,7 @@ def capabilities():
                     parts = line.split(None, 1)
                     if len(parts) == 2 and parts[0] not in ("repo", "repoid"):
                         repos.append({"id": parts[0], "name": parts[1]})
-    return {"managers": managers, "flatpak": have("flatpak"), "dnfRepos": repos}
+    return {"managers": managers, "flatpak": have("flatpak"), "firmware": have("fwupdmgr"), "dnfRepos": repos}
 
 
 def matches(name, patterns):
@@ -199,22 +205,68 @@ def busy_reason():
     return ""
 
 
-def item(source, name, old, new, repo="", reason="", desc="", size=""):
-    return {"source": source, "name": name, "old": old, "new": new, "repo": repo,
-            "reason": reason, "desc": desc, "size": size}
+def classify_icon(source, name):
+    if source == "firmware":
+        return "shield"
+    low = name.lower()
+    if any(k in low for k in ("kernel", "linux-firmware", "microcode", "linux-headers")):
+        return "cpu"
+    if any(k in low for k in ("mesa", "nvidia", "vulkan", "amdgpu", "libdrm")):
+        return "gpu"
+    if low.startswith("www-client/") or any(k in low for k in ("firefox", "chromium", "brave", "librewolf", "vivaldi", "zen-browser")):
+        return "globe"
+    if low.startswith(("app-editors/", "app-shells/")) or any(k in low for k in ("neovim", "kitty", "alacritty", "ghostty", "wezterm", "tmux")):
+        return "terminal"
+    if low.startswith("dev-") or any(k in low for k in ("gcc", "clang", "llvm", "rustc", "python", "nodejs", "cmake", "git")):
+        return "code"
+    if low.startswith("media-") or any(k in low for k in ("pipewire", "pulseaudio", "obs", "ffmpeg", "mpv", "vlc")):
+        return "headphones"
+    if low.startswith("net-") or any(k in low for k in ("networkmanager", "openssh", "wireguard", "openssl")):
+        return "wifi"
+    return "package"
 
 
-# ── Portage ──────────────────────────────────────────────────────────────
+def format_bytes(raw):
+    try:
+        n = int(str(raw).strip())
+    except (ValueError, TypeError):
+        return str(raw or "").strip()
+    if n <= 0:
+        return ""
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if n < 1024 or unit == "GiB":
+            return f"{n:.1f} {unit}" if unit != "B" else f"{n} B"
+        n /= 1024.0
+    return ""
+
+
+def low_prio(cmd):
+    prefix = []
+    if have("nice"):
+        prefix += ["nice", "-n", "19"]
+    if have("ionice"):
+        prefix += ["ionice", "-c", "3"]
+    return prefix + cmd
+
+
+def item(source, name, old, new, repo="", reason="", desc="", size="", pkg_id="", icon="", homepage="", build_date=""):
+    return {"source": source, "name": name, "pkgId": pkg_id or name, "old": old, "new": new,
+            "repo": repo, "reason": reason, "desc": desc, "size": format_bytes(size),
+            "homepage": homepage, "buildDate": build_date,
+            "icon": icon or classify_icon(source, name)}
+
+
+# ── Portage (ported from Fi3w0's apdatifier-gentoo) ──────────────────────
 SAFE = re.compile(r"^[A-Za-z0-9_.+-]+$")
 
 
 def portage_repos():
-    """Syncs the private repo copies; returns PORTAGE_REPOSITORIES text."""
+    """Syncs private shallow repo copies as user (no root); returns PORTAGE_REPOSITORIES text."""
     rc, conf, err = run(["portageq", "repositories_configuration", "/"], timeout=60)
     if rc != 0:
         raise RuntimeError("portageq: " + err.strip())
     repos_dir = os.path.join(CACHE, "repos")
-    # Apdatifier Gentoo keeps the same kind of copy: take it over once.
+    # Share the private shallow repo directory with apdatifier-gentoo when present.
     old = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "apdatifier-gentoo", "repos")
     if not os.path.exists(repos_dir) and os.path.isdir(old) and not os.path.islink(old):
         os.makedirs(CACHE, exist_ok=True)
@@ -243,34 +295,33 @@ def portage_repos():
         if not SAFE.match(name):
             continue
         loc = r.get("location", "")
-        if name == main:
-            gentoo_loc = loc
-        # The check only ever --pretends, and portage already keeps these
-        # synced, so reading them in place is enough. Cloning a private copy
-        # cost 695 MB for ::gentoo plus a full `git fetch` on every check,
-        # to duplicate a tree that was already on disk.
-        if loc and os.path.isdir(os.path.join(loc, "metadata", "md5-cache")):
-            out += ["[" + name + "]", "location = " + loc]
-            continue
+        # ::gentoo uses the official git mirror (ships metadata/md5-cache);
+        # git overlays use their configured sync-uri; local overlays stay in place.
         url = "https://github.com/gentoo-mirror/gentoo.git" if name == "gentoo" else (
             r.get("sync-uri", "") if r.get("sync-type") == "git" else "")
         if url:
             d = os.path.join(repos_dir, name)
             if os.path.isdir(os.path.join(d, ".git")):
-                ok = run(["git", "-C", d, "fetch", "-q", "--depth", "1", "origin"], timeout=600)[0] == 0 \
-                    and run(["git", "-C", d, "reset", "-q", "--hard", "FETCH_HEAD"], timeout=300)[0] == 0
+                ok = run(low_prio(["git", "-C", d, "fetch", "-q", "--depth", "1", "origin"]), timeout=600)[0] == 0 \
+                    and run(low_prio(["git", "-C", d, "reset", "-q", "--hard", "FETCH_HEAD"]), timeout=300)[0] == 0
                 stamp = os.path.join(d, ".git", "abyssal-gc")
                 if ok and (not os.path.exists(stamp) or time.time() - os.path.getmtime(stamp) > 7 * 86400):
-                    run(["git", "-C", d, "reflog", "expire", "--expire=now", "--all"], timeout=300)
-                    run(["git", "-C", d, "gc", "-q", "--prune=now"], timeout=900)
-                    open(stamp, "w").close()
-                # Offline: the copy from last time still beats nothing.
+                    run(low_prio(["git", "-C", d, "reflog", "expire", "--expire=now", "--all"]), timeout=300)
+                    run(low_prio(["git", "-C", d, "gc", "-q", "--prune=now"]), timeout=900)
+                    try:
+                        open(stamp, "w").close()
+                    except OSError:
+                        pass
+                # Offline or transient fetch failure: reuse existing shallow clone.
                 loc = d
             else:
                 shutil.rmtree(d, ignore_errors=True)
-                if run(["git", "clone", "-q", "--depth", "1", url, d], timeout=1800)[0] == 0:
+                if run(low_prio(["git", "clone", "-q", "--depth", "1", url, d]), timeout=1800)[0] == 0:
                     loc = d
-        out += ["[" + name + "]", "location = " + loc]
+        if name == main:
+            gentoo_loc = loc
+        if loc:
+            out += ["[" + name + "]", "location = " + loc]
     return "\n".join(out) + "\n", gentoo_loc or os.path.join(repos_dir, "gentoo")
 
 
@@ -281,13 +332,37 @@ def portage_selected():
         cfg = load_default_config(portage.settings, portage.db[portage.root])
         return {a.cp for a in cfg.getSetAtoms("selected")}
     except Exception:
-        return set()
+        pass
+    # Fallback matching apdatifier-gentoo: parse @world + world_sets directly.
+    selected = set()
+    files = ["/var/lib/portage/world"]
+    try:
+        with open("/var/lib/portage/world_sets") as f:
+            for line in f:
+                s = line.strip().lstrip("@")
+                if s:
+                    files.append(f"/etc/portage/sets/{s}")
+    except OSError:
+        pass
+    for path in files:
+        try:
+            with open(path) as f:
+                for line in f:
+                    atom = line.split("#", 1)[0].split("::", 1)[0].strip()
+                    if not atom or atom.startswith("@"):
+                        continue
+                    atom = re.sub(r"^[<>=~!]+", "", atom).split(":", 1)[0]
+                    if "/" in atom:
+                        selected.add(atom)
+        except OSError:
+            pass
+    return selected
 
 
 def check_portage():
     repos, gentoo = portage_repos()
     env = dict(os.environ, PORTAGE_REPOSITORIES=repos)
-    rc, out, err = run(["emerge", "-puDNv", "--color=n", "--nospinner", "--getbinpkg=n", "--usepkg=n", "@world"],
+    rc, out, err = run(low_prio(["emerge", "-puDNv", "--color=n", "--nospinner", "--getbinpkg=n", "--usepkg=n", "@world"]),
                        timeout=900, env=env)
     if rc != 0:
         lines = [l for l in (out + err).splitlines() if l.strip() and "news item" not in l]
@@ -310,25 +385,46 @@ def check_portage():
         if not v:
             continue
         cp, pvr = v.group(1), v.group(2)
-        desc = ""
-        md = os.path.join(locations.get(repo, ""), "metadata", "md5-cache", cpv)
+        desc, homepage = "", ""
+        repo_loc = locations.get(repo, "")
+        md = os.path.join(repo_loc, "metadata", "md5-cache", cpv)
         try:
             with open(md) as f:
                 for l in f:
                     if l.startswith("DESCRIPTION="):
                         desc = l.split("=", 1)[1].strip()
-                        break
+                    elif l.startswith("HOMEPAGE="):
+                        homepage = l.split("=", 1)[1].strip().split()[0] if l.split("=", 1)[1].strip() else ""
         except OSError:
-            pass
-        size = ""
-        if old:
+            eb = os.path.join(repo_loc, cp, f"{cp.split('/')[-1]}-{pvr}.ebuild")
             try:
-                with open(f"/var/db/pkg/{cp}-{old}/SIZE") as f:
+                with open(eb) as f:
+                    for l in f:
+                        if not desc and l.startswith('DESCRIPTION="'):
+                            desc = l.split('"', 2)[1]
+                        elif not homepage and l.startswith('HOMEPAGE="'):
+                            hp = l.split('"', 2)[1].strip()
+                            homepage = hp.split()[0] if hp else ""
+            except OSError:
+                pass
+        size, build_date = "", ""
+        if old:
+            vdb = f"/var/db/pkg/{cp}-{old}"
+            try:
+                with open(os.path.join(vdb, "SIZE")) as f:
                     size = f.read().strip()
             except OSError:
                 pass
+            try:
+                with open(os.path.join(vdb, "BUILD_TIME")) as f:
+                    ts = int(f.read().strip())
+                    if ts > 0:
+                        build_date = time.strftime("%Y-%m-%d", time.localtime(ts))
+            except (OSError, ValueError):
+                pass
         found.append(item("portage", cp, old or "new", pvr, repo,
-                          "explicit" if cp in selected else "dependency", desc, size))
+                          "explicit" if cp in selected else "dependency", desc, size,
+                          homepage=homepage, build_date=build_date))
     synced = 0
     for p in (os.path.join(gentoo, ".git", "FETCH_HEAD"), "/var/db/repos/gentoo/metadata/timestamp.chk"):
         if os.path.exists(p):
@@ -387,7 +483,7 @@ def check_pacman():
 # ── dnf ──────────────────────────────────────────────────────────────────
 def check_dnf():
     tool = dnf_tool()
-    cmd = [tool, "check-upgrade" if tool == "dnf5" else "check-update", "-q"] + dnf_flags()
+    cmd = [tool, "check-upgrade" if tool == "dnf5" else "check-update", "--refresh", "-q"] + dnf_flags()
     rc, out, err = run(cmd, timeout=900)
     if rc not in (0, 100):  # 100: updates available
         raise RuntimeError(err.strip()[-400:] or "dnf failed")
@@ -446,6 +542,23 @@ def check_xbps():
     return found
 
 
+# ── zypper (openSUSE) ────────────────────────────────────────────────────
+def check_zypper():
+    rc, out, err = run(["zypper", "--non-interactive", "list-updates"], timeout=600)
+    if rc != 0:
+        raise RuntimeError((err or out).strip()[-400:] or "zypper failed")
+    found = []
+    for l in out.splitlines():
+        if "|" not in l or l.startswith(("-", "S ", "Repository")):
+            continue
+        cols = [c.strip() for c in l.split("|")]
+        if len(cols) >= 5 and cols[0] in ("v", ""):
+            repo, name, old, new = cols[1], cols[2], cols[3], cols[4]
+            if name and new and name != "Name":
+                found.append(item("zypper", name, old or "?", new, repo))
+    return found
+
+
 # ── Flatpak ──────────────────────────────────────────────────────────────
 def check_flatpak():
     rc, out, err = run(["flatpak", "remote-ls", "--updates", "--app", "--columns=application,name,version,origin"],
@@ -458,7 +571,39 @@ def check_flatpak():
     for l in out.splitlines():
         p = l.split("\t")
         if len(p) >= 4:
-            found.append(item("flatpak", p[1] or p[0], installed.get(p[0], "") or "?", p[2] or "latest", p[3]))
+            found.append(item("flatpak", p[1] or p[0], installed.get(p[0], "") or "?", p[2] or "latest",
+                              p[3], "explicit", p[0], pkg_id=p[0], icon="package"))
+    return found
+
+
+# ── Firmware (fwupdmgr) ──────────────────────────────────────────────────
+def check_firmware():
+    rc, out, err = run(["fwupdmgr", "get-updates", "--json"], timeout=90)
+    if rc == 2:  # nothing to update
+        return []
+    if rc != 0:
+        # Some systems have no updatable devices; treat empty JSON gracefully.
+        try:
+            data = json.loads(out) if out.strip() else {}
+        except ValueError:
+            raise RuntimeError((err or out).strip()[-400:] or "fwupdmgr failed")
+    else:
+        try:
+            data = json.loads(out) if out.strip() else {}
+        except ValueError:
+            return []
+    found = []
+    for dev in data.get("Devices") or []:
+        releases = dev.get("Releases") or []
+        if not releases:
+            continue
+        rel = releases[0]
+        name = dev.get("Name") or dev.get("DeviceId") or "Firmware"
+        dev_id = dev.get("DeviceId") or name
+        old = dev.get("Version") or "?"
+        new = rel.get("Version") or "latest"
+        summary = (rel.get("Summary") or dev.get("Summary") or "").strip()
+        found.append(item("firmware", name, old, new, "fwupd", "explicit", summary, pkg_id=dev_id, icon="shield"))
     return found
 
 
@@ -469,7 +614,9 @@ SOURCES = [
     ("dnf", "DNF", lambda: have("dnf") or have("dnf5") or have("dnf4"), check_dnf, None, None),
     ("apt", "APT", lambda: have("apt") and os.path.isdir("/var/lib/dpkg"), check_apt, None, ["apt", "update"]),
     ("xbps", "XBPS", lambda: have("xbps-install"), check_xbps, None, None),
+    ("zypper", "Zypper", lambda: have("zypper"), check_zypper, None, ["zypper", "refresh"]),
     ("flatpak", "Flatpak", lambda: have("flatpak"), check_flatpak, None, None),
+    ("firmware", "Firmware", lambda: have("fwupdmgr"), check_firmware, None, None),
 ]
 
 
@@ -477,15 +624,17 @@ def selected_sources(cfg):
     manager = cfg.get("manager", "auto")
     if manager not in MANAGERS:
         raise RuntimeError("Unknown package manager: " + str(manager))
-    source = {"paru": "pacman", "yay": "pacman", "dnf5": "dnf", "dnf4": "dnf"}.get(manager, manager)
+    source = {"paru": "pacman", "yay": "pacman", "pikaur": "pacman", "dnf5": "dnf", "dnf4": "dnf"}.get(manager, manager)
     return [s for s in SOURCES if (s[0] == "flatpak" and cfg.get("flatpak", True))
-            or (s[0] != "flatpak" and (source == "auto" or s[0] == source))]
+            or (s[0] == "firmware" and cfg.get("firmware", True))
+            or (s[0] not in ("flatpak", "firmware") and (source == "auto" or s[0] == source))]
 
 
 def source_policy(cfg):
     return {"manager": cfg.get("manager", "auto"), "flatpak": cfg.get("flatpak", True),
-            "includeAur": cfg.get("includeAur", True), "aurHelper": cfg.get("aurHelper", "auto"),
-            "dnfRepoMode": cfg.get("dnfRepoMode", "all"), "dnfRepos": cfg.get("dnfRepos", [])}
+            "firmware": cfg.get("firmware", True), "includeAur": cfg.get("includeAur", True),
+            "aurHelper": cfg.get("aurHelper", "auto"), "dnfRepoMode": cfg.get("dnfRepoMode", "all"),
+            "dnfRepos": cfg.get("dnfRepos", [])}
 
 
 def check(scheduled):
@@ -497,10 +646,11 @@ def check(scheduled):
         if reason:
             return {"busy": reason}
     os.makedirs(CACHE, exist_ok=True)
-    result = {"busy": "", "sources": [], "updates": [], "news": 0, "checked": int(time.time()), "policy": source_policy(cfg)}
+    result = {"busy": "", "sources": [], "updates": [], "news": 0, "ignored": list(ignore),
+              "checked": int(time.time()), "policy": source_policy(cfg)}
     for sid, name, available, fn, _, sync in selected_sources(cfg):
         if not available():
-            if cfg.get("manager", "auto") not in ("auto", "none") and sid != "flatpak":
+            if cfg.get("manager", "auto") not in ("auto", "none") and sid not in ("flatpak", "firmware"):
                 result["sources"].append({"id": sid, "name": name, "error": "Selected package manager is not installed", "count": 0, "synced": 0, "canSync": False})
             continue
         src = {"id": sid, "name": name, "error": "", "synced": 0, "canSync": sync is not None}
@@ -514,9 +664,9 @@ def check(scheduled):
                     src["synced"] = apt_synced()
         except Exception as e:
             found, src["error"] = [], str(e) or e.__class__.__name__
-        found = [u for u in found if not matches(u["name"], ignore)]
+        found = [u for u in found if not (matches(u["name"], ignore) or matches(u.get("pkgId", ""), ignore))]
         for u in found:
-            u["important"] = matches(u["name"], important)
+            u["important"] = u["source"] == "firmware" or matches(u["name"], important)
         src["count"] = len(found)
         result["sources"].append(src)
         result["updates"] += found
@@ -530,18 +680,28 @@ def say(text, colour="35"):
 
 def sh(cmd):
     print("\033[2m$ " + " ".join(cmd) + "\033[0m", flush=True)
+    if have("systemd-inhibit"):
+        full = ["systemd-inhibit", "--what=idle:sleep:shutdown", "--who=Abyssal Updates", "--why=System upgrade in progress"] + cmd
+        rc = subprocess.call(full)
+        if rc != 127:
+            return rc
     return subprocess.call(cmd)
 
 
 def upgrade(which):
     cfg = settings()
+    ignore = [p for p in cfg.get("ignore", []) if isinstance(p, str) and p and not p.startswith("-")]
     sudo = (cfg.get("sudo") or ("sudo" if have("sudo") else "doas" if have("doas") else "su -c")).split()
     ids = [s[0] for s in selected_sources(cfg) if s[2]()]
+    start = time.time()
     for sid in [i for i in ids if not which or i in which]:
         if sid == "portage":
             say("Portage: sync, @world, preserved rebuilds, depclean")
             sh(sudo + ["emaint", "sync", "-a"])
-            if sh(sudo + ["emerge", "-avuDN", "--with-bdeps=y", "@world"]) == 0:
+            excludes = []
+            for pkg in ignore:
+                excludes += ["--exclude", pkg]
+            if sh(sudo + ["emerge", "-avuDN", "--with-bdeps=y", "@world"] + excludes) == 0:
                 rc, out, _ = run(["emerge", "-p", "--quiet", "@preserved-rebuild"], timeout=300)
                 if any(l.startswith("[") for l in out.splitlines()):
                     sh(sudo + ["emerge", "@preserved-rebuild"])
@@ -552,10 +712,12 @@ def upgrade(which):
         elif sid == "pacman":
             helper = aur_helper(cfg)
             say("pacman" + (" + AUR (" + helper + ")" if helper else ""))
-            sh([helper, "-Syu"] if helper else sudo + ["pacman", "-Syu"])
+            ign = ["--ignore", ",".join(ignore)] if ignore else []
+            sh(([helper, "-Syu"] if helper else sudo + ["pacman", "-Syu"]) + ign)
         elif sid == "dnf":
             say("DNF")
-            sh(sudo + [dnf_tool(cfg), "upgrade"] + dnf_flags(cfg))
+            excl = [f"--exclude={p}" for p in ignore]
+            sh(sudo + [dnf_tool(cfg), "upgrade"] + dnf_flags(cfg) + excl)
         elif sid == "apt":
             say("APT")
             if sh(sudo + ["apt", "update"]) == 0:
@@ -563,14 +725,112 @@ def upgrade(which):
         elif sid == "xbps":
             say("XBPS")
             sh(sudo + ["xbps-install", "-Su"])
+        elif sid == "zypper":
+            say("Zypper")
+            sh(sudo + ["zypper", "update"])
         elif sid == "flatpak":
             say("Flatpak")
             sh(["flatpak", "update"])
+        elif sid == "firmware":
+            say("Firmware (fwupdmgr)")
+            sh(sudo + ["fwupdmgr", "update"])
+    elapsed = int(time.time() - start)
+    say(f"Done in {elapsed // 60}m {elapsed % 60}s. Press Enter to close.", "32")
+    try:
+        input()
+    except EOFError:
+        pass
+
+
+SAFE_PKG = re.compile(r"^[A-Za-z0-9_@.+:/-]+$")
+
+
+def upgrade_pkg(source, pkg_id, repo=""):
+    if not pkg_id or pkg_id.startswith("-") or not SAFE_PKG.match(pkg_id):
+        raise ValueError("Invalid package identifier: " + str(pkg_id))
+    cfg = settings()
+    sudo = (cfg.get("sudo") or ("sudo" if have("sudo") else "doas" if have("doas") else "su -c")).split()
+    say(f"Upgrade {pkg_id} ({source})")
+    if source == "portage":
+        sh(sudo + ["emerge", "-av", "--oneshot", pkg_id])
+    elif source == "pacman":
+        helper = aur_helper(cfg)
+        if repo == "aur" and helper:
+            sh([helper, "-S", pkg_id])
+        else:
+            sh(sudo + ["pacman", "-S", pkg_id])
+    elif source == "dnf":
+        sh(sudo + [dnf_tool(cfg), "upgrade"] + dnf_flags(cfg) + [pkg_id])
+    elif source == "apt":
+        sh(sudo + ["apt", "install", "--only-upgrade", pkg_id])
+    elif source == "xbps":
+        sh(sudo + ["xbps-install", "-u", pkg_id])
+    elif source == "zypper":
+        sh(sudo + ["zypper", "update", pkg_id])
+    elif source == "flatpak":
+        sh(["flatpak", "update", pkg_id])
+    elif source == "firmware":
+        sh(sudo + ["fwupdmgr", "update", pkg_id])
+    else:
+        raise ValueError("Unknown update source: " + str(source))
     say("Done. Press Enter to close.", "32")
     try:
         input()
     except EOFError:
         pass
+
+
+def manage():
+    """Interactive package maintenance menu (Portage menu ported from apdatifier-gentoo)."""
+    cfg = settings()
+    sudo = (cfg.get("sudo") or ("sudo" if have("sudo") else "doas" if have("doas") else "su -c")).split()
+    pager = os.environ.get("PAGER", "less -R").split()
+    if have("emerge"):
+        while True:
+            say(f"Portage management ({portage_news()} unread news)")
+            print("  1) Read Gentoo news\n  2) Depclean unused dependencies\n  3) Rebuild preserved libraries\n  4) Check broken links (revdep-rebuild)\n  5) Clean distfiles & old binpkgs (eclean)\n  6) Recent emerge history (qlop)\n  7) Show @world sets\n  q) Quit")
+            try:
+                choice = input("\nChoose: ").strip().lower()
+            except EOFError:
+                return
+            if choice == "1":
+                subprocess.call(["sh", "-c", f"eselect news read new | {' '.join(pager)}"])
+            elif choice == "2":
+                sh(sudo + ["emerge", "-a", "--depclean"])
+            elif choice == "3":
+                sh(sudo + ["emerge", "-av", "@preserved-rebuild"])
+            elif choice == "4" and have("revdep-rebuild"):
+                sh(sudo + ["revdep-rebuild", "-p"])
+            elif choice == "5" and have("eclean-dist"):
+                sh(sudo + ["eclean-dist", "--deep"])
+                if have("eclean-pkg"):
+                    sh(sudo + ["eclean-pkg", "--time-limit=4w"])
+            elif choice == "6" and have("qlop"):
+                subprocess.call(["sh", "-c", "qlop -mv | tail -40"])
+            elif choice == "7":
+                for p in ("/var/lib/portage/world", "/var/lib/portage/world_sets"):
+                    if os.path.exists(p):
+                        say(p, "36")
+                        with open(p) as f:
+                            print(f.read().strip())
+            elif choice in ("q", ""):
+                return
+            input("\nPress Enter to continue…")
+    else:
+        say("Package management")
+        if have("flatpak"):
+            sh(["flatpak", "uninstall", "--unused"])
+        if have("paccache"):
+            sh(sudo + ["paccache", "-r"])
+        elif have("dnf"):
+            sh(sudo + [dnf_tool(cfg), "autoremove"])
+        elif have("apt"):
+            sh(sudo + ["apt", "autoremove"])
+        say("Done. Press Enter to close.", "32")
+        try:
+            input()
+        except EOFError:
+            pass
 
 
 def sync():
@@ -593,8 +853,12 @@ def main():
         sys.stdout.write("\n")
     elif args[0] == "upgrade":
         upgrade(args[1:])
+    elif args[0] == "upgrade-pkg" and len(args) >= 3:
+        upgrade_pkg(args[1], args[2], args[3] if len(args) > 3 else "")
     elif args[0] == "sync":
         sync()
+    elif args[0] == "manage":
+        manage()
     elif args[0] == "capabilities":
         json.dump(capabilities(), sys.stdout)
         sys.stdout.write("\n")

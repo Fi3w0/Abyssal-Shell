@@ -20,6 +20,7 @@ Singleton {
     property string checkingConfig: ""
     readonly property var updates: result.updates || []
     readonly property var sources: result.sources || []
+    readonly property var ignored: UpdateConfig.ignore.length ? UpdateConfig.ignore : (result.ignored || [])
     readonly property int count: updates.length
     readonly property int important: updates.filter(u => u.important).length
     readonly property int news: result.news || 0
@@ -29,22 +30,51 @@ Singleton {
 
     function check(scheduled) {
         if (checker.running) return
-        checkingConfig = JSON.stringify(UpdateConfig.data)
+        checkingConfig = JSON.stringify(UpdateConfig.sourcePolicy)
         checker.command = [Quickshell.shellPath("scripts/updates"), "check"].concat(scheduled ? ["--scheduled"] : [])
         checking = true
         checker.running = true
     }
 
-    // Upgrades (all sources, or the given ids) / syncs in a terminal.
+    // Upgrades (all sources, or the given ids) / single package / syncs in a terminal.
     function upgrade(ids) {
         if (term.running) return
         term.command = [Quickshell.shellPath("scripts/terminal"), Quickshell.shellPath("scripts/updates"), "upgrade"].concat(ids || [])
         term.running = true
     }
+    function upgradePackage(source, pkgId, repo) {
+        if (term.running || !source || !pkgId) return
+        const args = [Quickshell.shellPath("scripts/terminal"), Quickshell.shellPath("scripts/updates"), "upgrade-pkg", source, pkgId]
+        if (repo) args.push(repo)
+        term.command = args
+        term.running = true
+    }
+    function ignorePackage(name) {
+        if (!name) return
+        UpdateConfig.ignorePackage(name)
+        const nextUpdates = updates.filter(u => u.name !== name && u.pkgId !== name)
+        const nextSources = sources.map(s => Object.assign({}, s, { count: nextUpdates.filter(u => u.source === s.id).length }))
+        result = Object.assign({}, result, { updates: nextUpdates, sources: nextSources, ignored: UpdateConfig.ignore })
+        cache.setText(JSON.stringify(result))
+    }
+    function unignorePackage(name) {
+        if (!name) return
+        UpdateConfig.unignorePackage(name)
+        check(false)
+    }
     function sync() {
         if (term.running) return
         term.command = [Quickshell.shellPath("scripts/terminal"), Quickshell.shellPath("scripts/updates"), "sync"]
         term.running = true
+    }
+    function manage() {
+        if (term.running) return
+        term.command = [Quickshell.shellPath("scripts/terminal"), Quickshell.shellPath("scripts/updates"), "manage"]
+        term.running = true
+    }
+    function openNews() {
+        if (news <= 0) return
+        Quickshell.execDetached([Quickshell.shellPath("scripts/terminal"), "sh", "-c", "eselect news read new | ${PAGER:-less}"])
     }
     readonly property bool upgrading: term.running
 
@@ -53,7 +83,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 root.checking = false
-                if (root.checkingConfig !== JSON.stringify(UpdateConfig.data)) {
+                if (root.checkingConfig !== JSON.stringify(UpdateConfig.sourcePolicy)) {
                     if (UpdateConfig.automatic) settingsDelay.restart()
                     return
                 }
@@ -106,7 +136,11 @@ Singleton {
         if (!fresh.length) return
         const imp = updates.filter(u => u.important).map(u => u.name.replace(/^.*\//, ""))
         Notifications.push("Updates", count + (count === 1 ? " update available" : " updates available"),
-            imp.length ? "Including " + imp.slice(0, 3).join(", ") + (imp.length > 3 ? "…" : "") : "", "", null)
+            imp.length ? "Including " + imp.slice(0, 3).join(", ") + (imp.length > 3 ? "…" : "") : "", "package", null, false,
+            function() {
+                const out = Tide.focusedOutput !== "" ? Tide.focusedOutput : (Quickshell.screens[0]?.name ?? "")
+                if (out) Shell.toggleDetail(out, "top", "updates", 400, 42)
+            })
     }
 
     // ── When to check ───────────────────────────────────────────────────

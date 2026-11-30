@@ -77,6 +77,7 @@ Singleton {
             mono: t.mono === true,
             glass: glass,
             glassStrong: typeof t.glassStrong === "number" ? t.glassStrong : Math.min(1, glass + 0.16),
+            backdropTop: (t.backdrop && t.backdrop.top) || mix(c.base, c.accent, 0.14),
             popupRadius: t.radius && t.radius.popup !== undefined ? t.radius.popup : square ? 12 : 22,
             controlRadius: t.radius && t.radius.control !== undefined ? t.radius.control : square ? 8 : 16,
             colors: c,
