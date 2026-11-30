@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
+import QtQuick.Controls as Controls
 import "../components"
 import "../services"
 
-// Claude Code and Codex: how much of the 5-hour and weekly windows is used,
-// when each resets, and whether the service is having trouble.
+// CodexBar-style universal AI usage dashboard in Drowned Archive style:
+// Overview total cost/token KPI strip, quick 24h/7d/30d window switcher,
+// provider tabs with filled brand icons and status edges, visual 5h/weekly
+// gauges + pace ticks + sparklines, and a dedicated Settings button.
+// Pure QtQuick, zero hardcoded colours, centered icons.
 ColumnLayout {
     id: root
 
@@ -13,141 +16,294 @@ ColumnLayout {
     property bool active: false
     signal back()
 
-    spacing: 8
+    spacing: 10
+
+    property string selectedTab: "overview" // overview | <provider id>
 
     onActiveChanged: if (active) AiUsage.refresh()
     property real now: Date.now() / 1000
     Timer { running: root.active; interval: 30000; repeat: true; triggeredOnStart: true; onTriggered: root.now = Date.now() / 1000 }
 
-    function span(sec) {
-        sec = Math.max(0, Math.round(sec))
-        const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60)
-        return d ? d + "d " + h + "h" : h ? h + "h " + m + "m" : m + "m"
+    readonly property var prefs: AiUsage.prefs || ({})
+    readonly property string currency: prefs.currency || "$"
+    readonly property string costWindow: prefs.costWindow || "7d"
+    readonly property bool showCost: prefs.showCost !== false
+    readonly property bool showTokens: prefs.showTokens !== false
+
+    readonly property var visibleProviders: {
+        if (selectedTab === "overview") return AiUsage.providers
+        const found = AiUsage.providers.filter(p => p.id === selectedTab)
+        return found.length ? found : AiUsage.providers
     }
-    function levelColor(p) {
-        return p >= 90 ? Theme.danger : p >= 70 ? Theme.warn : Theme.accent
+
+    function fmtTokens(n) {
+        n = Number(n || 0)
+        if (n >= 1e9) return (n / 1e9).toFixed(2) + "B"
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + "M"
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + "K"
+        return String(Math.round(n))
     }
-    function statusColor(ind) {
+
+    function fmtCost(usd) {
+        const v = Number(usd || 0)
+        return currency + (v >= 100 ? v.toFixed(0) : v.toFixed(2))
+    }
+
+    function statusDotColor(p) {
+        const ind = p && p.status ? p.status.indicator : "unknown"
+        if (p && p.error) return Theme.danger
+        if (p && p.local) return Theme.cyan
         return ind === "none" ? Theme.success : ind === "minor" ? Theme.warn : ind === "unknown" ? Theme.overlay : Theme.danger
     }
 
-    PageHeader {
-        icon: "gauge"
-        title: "AI usage"
-        showBack: root.showBack
-        onBack: root.back()
+    // ── Header Bar ──────────────────────────────────────────────────────
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        ArchiveActionButton {
+            visible: root.showBack
+            icon: "chevron-left"
+            iconSize: 14
+            implicitWidth: 28
+            implicitHeight: 26
+            onClicked: root.back()
+        }
+
+        Item {
+            Layout.preferredWidth: 20
+            Layout.preferredHeight: 20
+            Layout.alignment: Qt.AlignVCenter
+            Icon { anchors.centerIn: parent; name: "gauge"; size: 17; color: Theme.accent }
+        }
+
+        Text {
+            text: qsTr("AI USAGE")
+            color: Theme.text
+            font { family: Theme.monoFont; pixelSize: 13; bold: true; letterSpacing: 1.4 }
+        }
+
+        Rectangle {
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: Math.max(58, activeBadge.implicitWidth + 12)
+            implicitHeight: 20
+            radius: 5
+            color: AiUsage.trouble ? Theme.alpha(Theme.danger, 0.16) : Theme.alpha(Theme.success, 0.14)
+            border.width: 1
+            border.color: AiUsage.trouble ? Theme.alpha(Theme.danger, 0.4) : Theme.alpha(Theme.success, 0.36)
+            Text {
+                id: activeBadge
+                anchors.centerIn: parent
+                text: qsTr("%1 ACTIVE").arg(AiUsage.activeCount)
+                color: AiUsage.trouble ? Theme.danger : Theme.success
+                font { family: Theme.monoFont; pixelSize: 10; bold: true }
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+
+        // Quick window switcher (24h / 7d / 30d).
+        Row {
+            visible: root.showCost || root.showTokens
+            spacing: 3
+            Repeater {
+                model: [{ id: "today", label: "24h" }, { id: "7d", label: "7d" }, { id: "30d", label: "30d" }]
+                delegate: ArchiveActionButton {
+                    required property var modelData
+                    objectName: "windowBtn-" + modelData.id
+                    text: modelData.label
+                    checked: root.costWindow === modelData.id
+                    implicitHeight: 24
+                    horizontalPadding: 7
+                    onClicked: AiUsage.savePrefs({ costWindow: modelData.id })
+                }
+            }
+        }
+
+        ArchiveActionButton {
+            objectName: "refreshAiUsage"
+            icon: "refresh"
+            iconSize: 14
+            spinning: AiUsage.refreshing
+            implicitWidth: 28
+            implicitHeight: 26
+            Accessible.name: qsTr("Refresh AI usage")
+            onClicked: AiUsage.refresh()
+        }
+
+        ArchiveActionButton {
+            objectName: "openAiSettings"
+            icon: "sliders"
+            iconSize: 14
+            implicitWidth: 28
+            implicitHeight: 26
+            Accessible.name: qsTr("AI usage settings")
+            onClicked: {
+                AiUsage.pendingEdit = null
+                Shell.openPage("usage-settings")
+            }
+        }
     }
 
-    Repeater {
-        model: [
-            { name: "Claude Code", src: AiUsage.claude, status: AiUsage.status.claude, link: "https://status.claude.com",
-              missing: "Use Claude Code once: its status line (scripts/claude-statusline) records the limits." },
-            { name: "Codex", src: AiUsage.codex, status: AiUsage.status.openai, link: "https://status.openai.com",
-              missing: "No Codex sessions found in ~/.codex/sessions yet." }
-        ]
-        delegate: Rectangle {
-            id: card
-            required property var modelData
-            readonly property var st: modelData.status || { indicator: "unknown", description: "Checking…" }
-            Layout.fillWidth: true
-            implicitHeight: col.implicitHeight + 24
-            radius: Theme.controlRadius
-            color: Theme.alpha(Theme.text, 0.04)
-            border.width: 1
-            border.color: Theme.hairline
+    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.hairline }
 
-            ColumnLayout {
-                id: col
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                spacing: 10
+    // ── Combined Telemetry Summary Strip (Overview) ─────────────────────
+    ArchiveFrame {
+        visible: root.selectedTab === "overview" && AiUsage.providers.length > 0 && ((root.showCost && AiUsage.totalEstCost > 0) || (root.showTokens && AiUsage.totalTokens > 0))
+        Layout.fillWidth: true
+        implicitHeight: 48
+        cornerLength: 8
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        Layout.fillWidth: true
-                        text: card.modelData.name
-                        color: Theme.text
-                        font { family: Theme.font; pixelSize: 13; bold: true }
-                    }
-                    // Service status; click opens the status page.
-                    Row {
-                        spacing: 6
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 7; height: 7; radius: 3.5
-                            color: root.statusColor(card.st.indicator)
-                        }
-                        Text {
-                            text: card.st.description
-                            color: card.st.indicator === "none" ? Theme.subtext : root.statusColor(card.st.indicator)
-                            font { family: Theme.font; pixelSize: 10 }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Qt.openUrlExternally(card.modelData.link)
-                            }
-                        }
-                    }
-                }
+        RowLayout {
+            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+            spacing: 12
 
+            Column {
+                visible: root.showCost
+                spacing: 1
                 Text {
-                    visible: !card.modelData.src
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: card.modelData.missing
+                    text: qsTr("TOTAL EST. API (%1)").arg(root.costWindow.toUpperCase())
                     color: Theme.overlay
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 0.9 }
                 }
-
-                Repeater {
-                    model: card.modelData.src ? card.modelData.src.windows : []
-                    delegate: ColumnLayout {
-                        id: win
-                        required property var modelData
-                        Layout.fillWidth: true
-                        spacing: 4
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: win.modelData.name
-                                color: Theme.subtext
-                                font { family: Theme.font; pixelSize: 11 }
-                            }
-                            Item { Layout.fillWidth: true }
-                            Text {
-                                text: win.modelData.resets_at ? "resets in " + root.span(win.modelData.resets_at - root.now) : "fresh window"
-                                color: Theme.overlay
-                                font { family: Theme.font; pixelSize: 10 }
-                            }
-                            Text {
-                                text: Math.round(win.modelData.used) + "%"
-                                color: root.levelColor(win.modelData.used)
-                                font { family: Theme.monoFont; pixelSize: 12; bold: true }
-                                Layout.preferredWidth: 38
-                                horizontalAlignment: Text.AlignRight
-                            }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: 6
-                            radius: 3
-                            color: Theme.alpha(Theme.text, 0.08)
-                            Rectangle {
-                                width: parent.width * Math.min(1, win.modelData.used / 100)
-                                height: parent.height
-                                radius: 3
-                                color: root.levelColor(win.modelData.used)
-                                Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-                            }
-                        }
-                    }
-                }
-
                 Text {
-                    visible: !!card.modelData.src && !!card.modelData.src.updated
-                    text: card.modelData.src ? "as of your last session, " + root.span(root.now - card.modelData.src.updated) + " ago" : ""
+                    text: root.fmtCost(AiUsage.totalEstCost)
+                    color: Theme.accent
+                    font { family: Theme.monoFont; pixelSize: 14; bold: true }
+                }
+            }
+
+            Rectangle { visible: root.showCost && root.showTokens; width: 1; Layout.fillHeight: true; Layout.topMargin: 8; Layout.bottomMargin: 8; color: Theme.hairline }
+
+            Column {
+                visible: root.showTokens
+                spacing: 1
+                Text {
+                    text: qsTr("TOTAL TOKENS")
                     color: Theme.overlay
-                    font { family: Theme.font; pixelSize: 10 }
+                    font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 0.9 }
+                }
+                Text {
+                    text: root.fmtTokens(AiUsage.totalTokens)
+                    color: Theme.text
+                    font { family: Theme.monoFont; pixelSize: 14; bold: true }
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Column {
+                visible: AiUsage.peak >= 0
+                spacing: 1
+                Text {
+                    anchors.right: parent.right
+                    text: qsTr("PEAK LIMIT")
+                    color: Theme.overlay
+                    font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 0.9 }
+                }
+                Text {
+                    anchors.right: parent.right
+                    text: Math.round(AiUsage.peak) + "%"
+                    color: AiUsage.peak >= 90 ? Theme.rose : AiUsage.peak >= 70 ? Theme.warn : Theme.cyan
+                    font { family: Theme.monoFont; pixelSize: 14; bold: true }
+                }
+            }
+        }
+    }
+
+    // ── Provider Switcher Tabs (with filled brand icons) ────────────────
+    Flow {
+        visible: AiUsage.providers.length > 0
+        Layout.fillWidth: true
+        spacing: 6
+
+        ArchiveActionButton {
+            objectName: "tabOverview"
+            text: qsTr("Overview")
+            checked: root.selectedTab === "overview"
+            implicitHeight: 26
+            horizontalPadding: 9
+            onClicked: root.selectedTab = "overview"
+        }
+
+        Repeater {
+            model: AiUsage.providers
+            delegate: ArchiveActionButton {
+                required property var modelData
+                objectName: "tabProvider-" + modelData.id
+                icon: modelData.icon || "gauge"
+                iconSize: 14
+                text: modelData.name
+                checked: root.selectedTab === modelData.id
+                edgeColor: root.statusDotColor(modelData)
+                implicitHeight: 26
+                horizontalPadding: 9
+                onClicked: root.selectedTab = modelData.id
+            }
+        }
+    }
+
+    // ── Empty State ─────────────────────────────────────────────────────
+    ArchiveFrame {
+        visible: AiUsage.providers.length === 0
+        Layout.fillWidth: true
+        implicitHeight: 112
+        cornerLength: 10
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            spacing: 8
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("No AI providers enabled")
+                color: Theme.subtext
+                font { family: Theme.monoFont; pixelSize: 12 }
+            }
+            ArchiveActionButton {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Open AI usage settings")
+                icon: "sliders"
+                iconSize: 13
+                highlighted: true
+                implicitHeight: 28
+                horizontalPadding: 12
+                onClicked: Shell.openPage("usage-settings")
+            }
+        }
+    }
+
+    // ── Provider Cards List ─────────────────────────────────────────────
+    Flickable {
+        visible: root.visibleProviders.length > 0
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(cardsCol.implicitHeight, 480)
+        contentHeight: cardsCol.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
+
+        ColumnLayout {
+            id: cardsCol
+            width: parent.width
+            spacing: 8
+
+            Repeater {
+                model: root.visibleProviders
+                delegate: AiProviderCard {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    provider: modelData
+                    now: root.now
+                    featured: root.selectedTab !== "overview" || index === 0
+                    onEditRequested: p => {
+                        AiUsage.pendingEdit = p
+                        Shell.openPage("usage-settings")
+                    }
+                    onDeleteRequested: id => {
+                        if (root.selectedTab === id) root.selectedTab = "overview"
+                        AiUsage.deleteProvider(id)
+                    }
                 }
             }
         }

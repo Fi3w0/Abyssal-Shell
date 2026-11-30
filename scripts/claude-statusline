@@ -25,12 +25,25 @@ if limits:
     state = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "abyssal")
     os.makedirs(state, exist_ok=True)
     path = os.path.join(state, "claude-usage.json")
+    previous = {}
     try:
-        with open(path + ".tmp", "w") as f:
-            json.dump({"updated": int(time.time()), "model": model, "rate_limits": limits}, f)
-        os.replace(path + ".tmp", path)
-    except OSError:
-        pass
+        with open(path) as f:
+            previous = json.load(f)
+    except (OSError, ValueError):
+        previous = {}
+    now = int(time.time())
+    changed = previous.get("rate_limits") != limits or previous.get("model") != model
+    # Claude Code runs this status line often. Rewriting unchanged numbers
+    # would wake the shell's ai-usage script (it watches this file) for
+    # nothing. Keep the "as of" timestamp fresh within a minute while a
+    # session is active, otherwise leave the file alone.
+    if changed or now - int(previous.get("updated") or 0) >= 60:
+        try:
+            with open(path + ".tmp", "w") as f:
+                json.dump({"updated": now, "model": model, "rate_limits": limits}, f)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
 
 parts = [p for p in (model, folder) if p]
 for key, label in (("five_hour", "5h"), ("seven_day", "week")):

@@ -4,39 +4,197 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Claude Code and Codex plan usage (5-hour and weekly windows) and both
-// services' status, from scripts/ai-usage: Claude Code's own status line
-// data (scripts/claude-statusline saves it) and Codex's session logs, so no
-// logins are touched. Rechecked every two minutes, and as soon as Claude
-// Code writes new numbers.
+// Universal CodexBar-style AI usage service backed by scripts/ai-usage and
+// ~/.config/abyssal/ai-providers.json. Supports built-in local detectors plus
+// arbitrary user-defined http_json, command, json_file and status_only providers.
 Singleton {
     id: root
 
-    property var data: ({ claude: null, codex: null, status: {} })
+    property var data: ({
+        providers: [], catalog: [], claude: null, codex: null, status: {},
+        prefs: { costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2 }
+    })
+    readonly property var providers: Array.isArray(data.providers) ? data.providers : []
+    readonly property var catalog: Array.isArray(data.catalog) ? data.catalog : []
+    readonly property var prefs: data.prefs || ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2 })
     readonly property var claude: data.claude
     readonly property var codex: data.codex
-    readonly property var status: data.status || {}
+    readonly property var status: data.status || ({})
 
-    // The fuller 5-hour window of the two, for the bar.
+    readonly property bool refreshing: runner.running
+    readonly property bool saving: mutator.running
+    readonly property bool testing: tester.running
+    property var testResult: null
+    property string testError: ""
+    property string error: ""
+    property var pendingEdit: null
+
+    readonly property int activeCount: providers.length
+    readonly property real totalEstCost: {
+        let sum = 0
+        for (const p of providers)
+            if (typeof p.estCostUsd === "number" && Number.isFinite(p.estCostUsd)) sum += p.estCostUsd
+        return Math.round(sum * 100) / 100
+    }
+    readonly property real totalTokens: {
+        let sum = 0
+        for (const p of providers)
+            if (p.tokens && typeof p.tokens.total === "number" && Number.isFinite(p.tokens.total)) sum += p.tokens.total
+        return sum
+    }
+    readonly property real peak: {
+        let best = -1
+        for (const p of providers) {
+            if (typeof p.primaryUsed === "number" && Number.isFinite(p.primaryUsed) && p.primaryUsed > best)
+                best = p.primaryUsed
+        }
+        return best
+    }
+    readonly property real weekPeak: {
+        let best = -1
+        for (const p of providers) {
+            if (typeof p.secondaryUsed === "number" && Number.isFinite(p.secondaryUsed) && p.secondaryUsed > best)
+                best = p.secondaryUsed
+        }
+        return best
+    }
+    readonly property var peakProvider: {
+        let pick = null
+        let best = -1
+        for (const p of providers) {
+            if (typeof p.primaryUsed === "number" && Number.isFinite(p.primaryUsed) && p.primaryUsed > best) {
+                best = p.primaryUsed
+                pick = p
+            }
+        }
+        return pick || (providers.length ? providers[0] : null)
+    }
+    readonly property bool trouble: providers.some(p => p.status && ["major", "critical"].includes(p.status.indicator))
+    readonly property bool minorTrouble: providers.some(p => p.status && p.status.indicator === "minor")
+
     function used(src, name) {
         const w = src && src.windows ? src.windows.find(x => x.name === name) : null
         return w ? w.used : -1
     }
-    readonly property real peak: Math.max(used(claude, "5 hours"), used(codex, "5 hours"))
-    readonly property bool trouble: ["major", "critical"].includes((status.claude || {}).indicator)
-        || ["major", "critical"].includes((status.openai || {}).indicator)
 
     function refresh() {
         if (!runner.running) runner.running = true
     }
+
+    function toggleProvider(id, enabled) {
+        if (!id || mutator.running) return
+        root.error = ""
+        mutator.command = [Quickshell.shellPath("scripts/ai-usage"), "toggle", String(id), enabled ? "true" : "false"]
+        mutator.running = true
+    }
+
+    function saveProvider(spec) {
+        if (!spec || mutator.running) return
+        root.error = ""
+        mutator.command = [Quickshell.shellPath("scripts/ai-usage"), "save", JSON.stringify(spec)]
+        mutator.running = true
+    }
+
+    function deleteProvider(id) {
+        if (!id || mutator.running) return
+        root.error = ""
+        mutator.command = [Quickshell.shellPath("scripts/ai-usage"), "delete", String(id)]
+        mutator.running = true
+    }
+
+    function savePrefs(changes) {
+        if (!changes || mutator.running) return
+        root.error = ""
+        data = Object.assign({}, data, { prefs: Object.assign({}, prefs, changes) })
+        mutator.command = [Quickshell.shellPath("scripts/ai-usage"), "prefs", JSON.stringify(changes)]
+        mutator.running = true
+    }
+
+    function saveApiKey(id, key) {
+        if (!id || keyWriter.running) return
+        root.error = ""
+        keyWriter.pendingKey = String(key || "")
+        keyWriter.command = [Quickshell.shellPath("scripts/ai-usage"), "set-key", String(id)]
+        keyWriter.running = true
+    }
+
+    function testProvider(spec) {
+        if (!spec || tester.running) return
+        root.testResult = null
+        root.testError = ""
+        tester.command = [Quickshell.shellPath("scripts/ai-usage"), "test", JSON.stringify(spec)]
+        tester.running = true
+    }
+
+    function clearTest() {
+        root.testResult = null
+        root.testError = ""
+    }
+
     Process {
         id: runner
         command: [Quickshell.shellPath("scripts/ai-usage")]
         stdout: StdioCollector {
-            onStreamFinished: { try { root.data = JSON.parse(text) } catch (e) {} }
+            onStreamFinished: {
+                try {
+                    const parsed = JSON.parse(text)
+                    if (parsed && typeof parsed === "object") root.data = parsed
+                } catch (e) {}
+            }
         }
     }
-    Timer { running: true; repeat: true; interval: 120000; triggeredOnStart: true; onTriggered: root.refresh() }
+
+    Process {
+        id: mutator
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim()) root.error = text.trim().split("\n").slice(-1)[0]
+        }
+        onExited: code => {
+            if (code === 0) {
+                root.error = ""
+                root.refresh()
+            } else if (!root.error) {
+                root.error = "Could not update AI providers"
+            }
+        }
+    }
+
+    Process {
+        id: keyWriter
+        property string pendingKey: ""
+        stdinEnabled: true
+        onStarted: {
+            write(pendingKey + "\n")
+            stdinEnabled = false
+            pendingKey = ""
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim()) root.error = text.trim().split("\n").slice(-1)[0]
+        }
+        onExited: code => {
+            stdinEnabled = true
+            if (code === 0) {
+                root.error = ""
+                root.refresh()
+            } else if (!root.error) {
+                root.error = "Could not save API key"
+            }
+        }
+    }
+
+    Process {
+        id: tester
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.testResult = JSON.parse(text) } catch (e) {}
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim()) root.testError = text.trim().split("\n").slice(-1)[0]
+        }
+    }
+
+    Timer { running: true; repeat: true; interval: Math.max(1, Number(root.prefs.refreshMinutes || 2)) * 60000; triggeredOnStart: true; onTriggered: root.refresh() }
 
     FileView {
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/abyssal/claude-usage.json"
@@ -44,5 +202,20 @@ Singleton {
         printErrors: false
         onFileChanged: settle.restart()
     }
-    Timer { id: settle; interval: 1500; onTriggered: root.refresh() }
+
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/abyssal/ai-providers.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: settle.restart()
+    }
+
+    Timer { id: settle; interval: 800; onTriggered: root.refresh() }
+
+    // qs -c abyssal ipc call aiusage refresh | count
+    IpcHandler {
+        target: "aiusage"
+        function refresh(): void { root.refresh() }
+        function count(): int { return root.activeCount }
+    }
 }

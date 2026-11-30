@@ -1,104 +1,1539 @@
 #!/usr/bin/env python3
-"""Claude Code and Codex plan usage plus service status, as JSON.
+"""Universal CodexBar-style AI usage, token, estimated API cost and status engine.
 
-  claude  the usage windows Claude Code last gave its status line
-          ($XDG_STATE_HOME/abyssal/claude-usage.json, written by
-          scripts/claude-statusline)
-  codex   the newest rate_limits record in ~/.codex/sessions (Codex logs
-          its 5-hour and weekly windows with every response)
-  status  status.claude.com and status.openai.com (indicator: none, minor,
-          major, critical)
-A window whose reset time has passed counts as 0% used. Missing data is
-null, so the widget can say what to set up.
+    ai-usage                       collect all enabled providers + prefs as JSON
+    ai-usage toggle <id> <bool>    enable or disable a built-in/custom provider
+    ai-usage save <json>           upsert a custom endpoint or provider config
+    ai-usage delete <id>           remove a custom provider (or disable built-in)
+    ai-usage test <json>           probe a provider config without saving
+    ai-usage prefs <json>          update display/metric preferences atomically
+
+Config file: ~/.config/abyssal/ai-providers.json
+Secrets are never stored in config; HTTP endpoints reference env var names via
+`authEnv` (e.g. OPENROUTER_API_KEY, DEEPSEEK_API_KEY).
 """
 import calendar
 import glob
 import json
 import os
+import re
+import shlex
+import sqlite3
+import subprocess
+import sys
+import tempfile
 import time
+import urllib.error
 import urllib.request
 
 NOW = time.time()
-STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "abyssal")
-CODEX = os.path.join(os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex"), "sessions")
+HOME = os.path.expanduser("~")
+CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"), "abyssal")
+CONFIG = os.path.join(CONFIG_HOME, "abyssal", "ai-providers.json")
+SECRETS_DIR = os.path.join(CONFIG_HOME, "abyssal", "secrets")
+CLAUDE_DIR = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"))
+CODEX = os.path.join(os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex"), "sessions")
+GEMINI = os.path.join(os.environ.get("GEMINI_HOME") or os.path.join(HOME, ".gemini"))
+OPENCODE_DB = os.path.join(DATA_HOME, "opencode", "opencode.db")
+STATUS_CACHE = os.path.join(STATE, "ai-status.json")
+
+STATUS_TTL = 15 * 60
+STATUS_FAILURE_TTL = 2 * 60
+OAUTH_USAGE_TTL = 90
+OAUTH_FAILURE_TTL = 180
+TAIL_CHUNK = 256 * 1024
+TAIL_BUDGET = 4 * 1024 * 1024
+SAFE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+SAFE_ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+DEFAULT_PREFS = {
+    "costWindow": "7d",
+    "showCost": True,
+    "showTokens": True,
+    "showLimits": True,
+    "showPace": True,
+    "showSparkline": True,
+    "currency": "$",
+    "refreshMinutes": 2,
+}
+
+# Approximate API rates (USD per 1M tokens): (input, output, cache_read, cache_write)
+MODEL_RATES = [
+    ("opus", (15.0, 75.0, 1.50, 18.75)),
+    ("sonnet", (3.0, 15.0, 0.30, 3.75)),
+    ("haiku", (0.8, 4.0, 0.08, 1.00)),
+    ("codex", (2.5, 10.0, 0.25, 0.0)),
+    ("gpt-5", (2.5, 10.0, 0.25, 0.0)),
+    ("gpt-4o", (2.5, 10.0, 0.25, 0.0)),
+    ("o3", (2.0, 8.0, 0.50, 0.0)),
+    ("o4", (1.1, 4.4, 0.28, 0.0)),
+    ("gemini", (1.25, 10.0, 0.31, 0.0)),
+    ("deepseek", (0.27, 1.10, 0.07, 0.0)),
+    ("kimi", (0.60, 2.50, 0.15, 0.0)),
+    ("mistral", (2.0, 6.0, 0.20, 0.0)),
+]
+
+BUILTIN_CATALOG = [
+    {
+        "id": "claude", "name": "Claude Code", "short": "C", "icon": "claude",
+        "kind": "builtin:claude", "defaultEnabled": True,
+        "statusUrl": "https://status.claude.com/api/v2/status.json",
+        "statusLink": "https://status.claude.com",
+        "hint": "Use Claude Code once: scripts/claude-statusline records 5h/weekly limits, ~/.claude records tokens."
+    },
+    {
+        "id": "codex", "name": "Codex", "short": "O", "icon": "openai",
+        "kind": "builtin:codex", "defaultEnabled": True,
+        "statusUrl": "https://status.openai.com/api/v2/status.json",
+        "statusLink": "https://status.openai.com",
+        "hint": "Reads live 5h/weekly limits via ~/.codex/auth.json with ~/.codex/sessions fallback and token cost scan."
+    },
+    {
+        "id": "opencode", "name": "OpenCode", "short": "OC", "icon": "opencode",
+        "kind": "builtin:opencode", "defaultEnabled": True,
+        "statusUrl": "", "statusLink": "https://opencode.ai",
+        "hint": "Reads exact session cost and token totals from ~/.local/share/opencode/opencode.db."
+    },
+    {
+        "id": "gemini", "name": "Gemini (AGY)", "short": "G", "icon": "gemini",
+        "kind": "builtin:gemini", "defaultEnabled": True,
+        "statusUrl": "", "statusLink": "https://aistudio.google.com/status",
+        "hint": "Reads Antigravity CLI (~/.gemini/antigravity-cli) transcripts for tokens, models, 5h/weekly activity and cost."
+    },
+    {
+        "id": "deepseek", "name": "DeepSeek", "short": "D", "icon": "deepseek",
+        "kind": "builtin:deepseek", "defaultEnabled": True,
+        "authEnv": "DEEPSEEK_API_KEY",
+        "statusUrl": "https://status.deepseek.com/api/v2/status.json",
+        "statusLink": "https://status.deepseek.com",
+        "hint": "Set DEEPSEEK_API_KEY or save a local key in AI Settings to track balance and status."
+    },
+    {
+        "id": "openrouter", "name": "OpenRouter", "short": "R", "icon": "openrouter",
+        "kind": "builtin:openrouter", "defaultEnabled": False,
+        "authEnv": "OPENROUTER_API_KEY",
+        "statusUrl": "https://status.openrouter.ai/api/v2/status.json",
+        "statusLink": "https://status.openrouter.ai",
+        "hint": "Set OPENROUTER_API_KEY or save a local key in AI Settings to track credits and spend."
+    },
+    {
+        "id": "ollama", "name": "Ollama", "short": "L", "icon": "ollama",
+        "kind": "builtin:ollama", "defaultEnabled": False,
+        "url": "http://127.0.0.1:11434",
+        "statusUrl": "", "statusLink": "http://127.0.0.1:11434",
+        "hint": "Start Ollama locally on 127.0.0.1:11434 to monitor loaded models and VRAM."
+    },
+    {
+        "id": "copilot", "name": "GitHub Copilot", "short": "P", "icon": "copilot",
+        "kind": "builtin:copilot", "defaultEnabled": False,
+        "statusUrl": "https://www.githubstatus.com/api/v2/status.json",
+        "statusLink": "https://www.githubstatus.com",
+        "hint": "Tracks GitHub Copilot status and local ~/.config/github-copilot credentials."
+    },
+    {
+        "id": "cursor", "name": "Cursor", "short": "U", "icon": "cursor",
+        "kind": "builtin:cursor", "defaultEnabled": False,
+        "statusUrl": "https://status.cursor.com/api/v2/status.json",
+        "statusLink": "https://status.cursor.com",
+        "hint": "Tracks Cursor service status and local Cursor workspace activity."
+    },
+    {
+        "id": "kimi", "name": "Kimi", "short": "K", "icon": "kimi",
+        "kind": "status_only", "defaultEnabled": False,
+        "statusUrl": "https://status.moonshot.ai/api/v2/status.json",
+        "statusLink": "https://status.moonshot.ai",
+        "hint": "Tracks Moonshot / Kimi API status. Customize in Settings > Custom Endpoints."
+    },
+    {
+        "id": "mistral", "name": "Mistral", "short": "M", "icon": "mistral",
+        "kind": "status_only", "defaultEnabled": False,
+        "statusUrl": "https://status.mistral.ai/api/v2/status.json",
+        "statusLink": "https://status.mistral.ai",
+        "hint": "Tracks Mistral AI service status. Customize in Settings > Custom Endpoints."
+    },
+]
+BUILTIN_BY_ID = {p["id"]: p for p in BUILTIN_CATALOG}
 
 
-def window(name, used, resets_at, minutes=None):
+def window_seconds(cost_window):
+    return {"today": 86400, "7d": 7 * 86400, "30d": 30 * 86400}.get(cost_window, 7 * 86400)
+
+
+def rate_for_model(model_name, fallback=(3.0, 12.0, 0.30, 0.0)):
+    low = str(model_name or "").lower()
+    for needle, rates in MODEL_RATES:
+        if needle in low:
+            return rates
+    return fallback
+
+
+def estimate_cost(model_name, inp=0, out=0, cache_read=0, cache_write=0, fallback=(3.0, 12.0, 0.30, 0.0)):
+    ri, ro, rcr, rcw = rate_for_model(model_name, fallback)
+    usd = (max(0, inp) * ri + max(0, out) * ro + max(0, cache_read) * rcr + max(0, cache_write) * rcw) / 1_000_000.0
+    return round(usd, 4)
+
+
+def window(name, used, resets_at=None, minutes=None):
     resets_at = int(resets_at) if resets_at else None
-    if resets_at and resets_at < NOW:  # reset since it was recorded
-        used, resets_at = 0, None
-    return {"name": name, "used": round(float(used or 0), 1), "resets_at": resets_at, "minutes": minutes}
+    used_val = round(max(0.0, min(100.0, float(used or 0))), 1)
+    if resets_at and resets_at < NOW:
+        used_val, resets_at = 0.0, None
+    pace = None
+    if resets_at and minutes and minutes > 0:
+        span = minutes * 60.0
+        remaining = max(0.0, min(span, resets_at - NOW))
+        pace = round(max(0.0, min(100.0, ((span - remaining) / span) * 100.0)), 1)
+    return {"name": name, "used": used_val, "resets_at": resets_at, "minutes": minutes, "pace": pace}
 
 
-def claude():
+def format_bytes(n):
     try:
-        with open(os.path.join(STATE, "claude-usage.json")) as f:
+        v = float(n)
+    except (ValueError, TypeError):
+        return ""
+    if v <= 0:
+        return ""
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if v < 1024 or unit == "GiB":
+            return f"{v:.1f} {unit}" if unit != "B" else f"{int(v)} B"
+        v /= 1024.0
+    return ""
+
+
+def day_bucket_index(ts):
+    """Map unix timestamp into 0..6 (6 = today, 0 = 6 days ago), else None."""
+    age_days = int((NOW - ts) // 86400)
+    if 0 <= age_days <= 6:
+        return 6 - age_days
+    return None
+
+
+def extract_path(data, path):
+    if not path:
+        return None
+    cur = data
+    for seg in str(path).split("."):
+        if isinstance(cur, dict) and seg in cur:
+            cur = cur[seg]
+        elif isinstance(cur, list):
+            try:
+                cur = cur[int(seg)]
+            except (ValueError, IndexError):
+                return None
+        else:
+            return None
+    return cur
+
+
+def load_config():
+    try:
+        with open(CONFIG) as f:
             d = json.load(f)
+        if isinstance(d, dict):
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"enabled": {}, "custom": [], "prefs": dict(DEFAULT_PREFS)}
+
+
+def resolved_prefs(cfg):
+    raw = cfg.get("prefs") if isinstance(cfg.get("prefs"), dict) else {}
+    out = dict(DEFAULT_PREFS)
+    if raw.get("costWindow") in ("today", "7d", "30d"):
+        out["costWindow"] = raw["costWindow"]
+    for key in ("showCost", "showTokens", "showLimits", "showPace", "showSparkline"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    if raw.get("currency") in ("$", "€", "£"):
+        out["currency"] = raw["currency"]
+    if isinstance(raw.get("refreshMinutes"), int) and 1 <= raw["refreshMinutes"] <= 60:
+        out["refreshMinutes"] = raw["refreshMinutes"]
+    return out
+
+
+def save_config(cfg):
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=os.path.dirname(CONFIG), delete=False) as f:
+            path = f.name
+            json.dump(cfg, f, indent=2)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(path, CONFIG)
+    finally:
+        if path and os.path.exists(path):
+            os.unlink(path)
+    return cfg
+
+
+def validate_url(url, allow_empty=True):
+    if not url:
+        if allow_empty:
+            return ""
+        raise ValueError("URL is required")
+    if not isinstance(url, str) or not re.match(r"^https?://[^\s]+$", url.strip()):
+        raise ValueError("URL must start with http:// or https://")
+    return url.strip()
+
+
+def validate_provider_spec(spec):
+    if not isinstance(spec, dict):
+        raise ValueError("Provider must be an object")
+    name = str(spec.get("name") or "").strip()
+    if not name or len(name) > 64:
+        raise ValueError("Provider name must be 1 to 64 characters")
+    raw_id = str(spec.get("id") or "").strip().lower()
+    if not raw_id:
+        raw_id = re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-")[:36] or "custom"
+    if not SAFE_ID.match(raw_id):
+        raise ValueError("Invalid provider id: " + raw_id)
+    kind = str(spec.get("kind") or "status_only").strip()
+    valid_kinds = {"http_json", "openai_compat", "command", "json_file", "status_only"}
+    if raw_id in BUILTIN_BY_ID:
+        valid_kinds.add(BUILTIN_BY_ID[raw_id]["kind"])
+    if kind not in valid_kinds:
+        raise ValueError("Unsupported source kind: " + kind)
+    auth_env = str(spec.get("authEnv") or "").strip()
+    if auth_env and not SAFE_ENV.match(auth_env):
+        raise ValueError("Invalid environment variable name: " + auth_env)
+    out = {
+        "id": raw_id,
+        "name": name,
+        "short": (str(spec.get("short") or name[0]).strip()[:2] or "?").upper(),
+        "icon": str(spec.get("icon") or "gauge").strip()[:32],
+        "kind": kind,
+        "enabled": spec.get("enabled", True) is not False,
+        "url": validate_url(spec.get("url", ""), allow_empty=(kind not in ("http_json", "openai_compat"))),
+        "statusUrl": validate_url(spec.get("statusUrl", ""), allow_empty=True),
+        "statusLink": validate_url(spec.get("statusLink", ""), allow_empty=True),
+        "authEnv": auth_env,
+        "authHeader": str(spec.get("authHeader") or "Authorization").strip()[:48],
+        "authPrefix": str(spec.get("authPrefix") if spec.get("authPrefix") is not None else "Bearer "),
+        "command": str(spec.get("command") or "").strip(),
+        "filePath": str(spec.get("filePath") or "").strip(),
+        "usedPath": str(spec.get("usedPath") or "").strip(),
+        "limitPath": str(spec.get("limitPath") or "").strip(),
+        "remainingPath": str(spec.get("remainingPath") or "").strip(),
+        "resetPath": str(spec.get("resetPath") or "").strip(),
+        "modelPath": str(spec.get("modelPath") or "").strip(),
+        "windowName": str(spec.get("windowName") or "Quota").strip()[:32],
+        "unit": str(spec.get("unit") or "%").strip()[:12],
+    }
+    if kind == "command" and not out["command"]:
+        raise ValueError("Command is required for command providers")
+    if kind == "json_file" and not out["filePath"]:
+        raise ValueError("File path is required for json_file providers")
+    return out
+
+
+# ── Status page cache ────────────────────────────────────────────────────
+def read_status_cache():
+    try:
+        with open(STATUS_CACHE) as f:
+            cached = json.load(f)
+        return cached if isinstance(cached, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_status_cache(cache):
+    try:
+        os.makedirs(STATE, exist_ok=True)
+        path = STATUS_CACHE + ".tmp"
+        with open(path, "w") as f:
+            json.dump(cache, f)
+        os.replace(path, STATUS_CACHE)
+    except OSError:
+        pass
+
+
+def oauth_cache_path():
+    return os.path.join(STATE, "ai-oauth-cache.json")
+
+
+def read_oauth_cache():
+    try:
+        with open(oauth_cache_path()) as f:
+            cached = json.load(f)
+        return cached if isinstance(cached, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_oauth_cache(cache):
+    try:
+        os.makedirs(STATE, exist_ok=True)
+        dst = oauth_cache_path()
+        tmp = dst + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(cache, f)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, dst)
+    except OSError:
+        pass
+
+
+def _materialize_windows(raw_windows):
+    out = []
+    for rw in raw_windows or []:
+        if isinstance(rw, dict) and rw.get("name"):
+            out.append(window(rw["name"], rw.get("used"), rw.get("resets_at"), rw.get("minutes")))
+    return out
+
+
+def fetch_codex_wham_usage(oauth_cache):
+    """Lightweight CodexBar-style live 5h & weekly quota check via ~/.codex/auth.json."""
+    if oauth_cache is None:
+        return None
+    saved = oauth_cache.get("codex")
+    if isinstance(saved, dict):
+        ttl = OAUTH_USAGE_TTL if saved.get("ok") else OAUTH_FAILURE_TTL
+        if NOW - int(saved.get("checked", 0)) < ttl:
+            if not saved.get("ok"):
+                return None
+            return {
+                "windows": _materialize_windows(saved.get("rawWindows")),
+                "plan": saved.get("plan") or "",
+                "credits": saved.get("credits"),
+                "updated": int(saved.get("checked", NOW)),
+            }
+    auth_path = os.path.join(os.path.dirname(CODEX), "auth.json")
+    try:
+        with open(auth_path) as f:
+            auth = json.load(f)
     except (OSError, ValueError):
         return None
-    rl = d.get("rate_limits") or {}
-    wins = []
-    for key, name, mins in (("five_hour", "5 hours", 300), ("seven_day", "Week", 10080)):
-        w = rl.get(key)
-        if w:
-            wins.append(window(name, w.get("used_percentage"), w.get("resets_at"), mins))
-    return {"windows": wins, "updated": d.get("updated"), "model": d.get("model", "")}
+    toks = auth.get("tokens") if isinstance(auth, dict) else None
+    if not isinstance(toks, dict):
+        return None
+    access = str(toks.get("access_token") or "").strip()
+    account_id = str(toks.get("account_id") or "").strip()
+    if not access:
+        return None
+    headers = {
+        "Authorization": "Bearer " + access,
+        "Accept": "application/json",
+        "User-Agent": "codex-cli/0.1",
+    }
+    if account_id:
+        headers["ChatGPT-Account-Id"] = account_id
+    try:
+        req = urllib.request.Request("https://chatgpt.com/backend-api/wham/usage", headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as r:
+            body = json.loads(r.read(256 * 1024))
+    except Exception:
+        oauth_cache["codex"] = {"checked": int(NOW), "ok": False}
+        return None
 
+    rl = body.get("rate_limit") if isinstance(body, dict) else None
+    if not isinstance(rl, dict) or (not rl.get("primary_window") and not rl.get("secondary_window")):
+        extras = body.get("additional_rate_limits") if isinstance(body, dict) else None
+        if isinstance(extras, list):
+            for item in extras:
+                if isinstance(item, dict) and (item.get("primary_window") or item.get("secondary_window")):
+                    rl = item
+                    break
+    raw_wins = []
+    if isinstance(rl, dict):
+        for key, fallback_mins in (("primary_window", 300), ("secondary_window", 10080)):
+            w = rl.get(key)
+            if not isinstance(w, dict):
+                continue
+            secs = int(w.get("limit_window_seconds") or 0)
+            mins = int(round(secs / 60.0)) if secs > 0 else fallback_mins
+            if 240 <= mins <= 360:
+                name = "5 hours"
+            elif mins >= 9000:
+                name = "Week"
+            elif mins >= 60:
+                name = f"{mins // 60} hours"
+            else:
+                name = f"{mins}m"
+            reset_at = w.get("reset_at")
+            if not reset_at and w.get("reset_after_seconds"):
+                reset_at = int(NOW + int(w.get("reset_after_seconds")))
+            raw_wins.append({
+                "name": name,
+                "used": float(w.get("used_percent") or 0),
+                "resets_at": int(reset_at) if reset_at else None,
+                "minutes": mins,
+            })
 
-def codex():
-    files = sorted(glob.glob(os.path.join(CODEX, "*", "*", "*", "*.jsonl")), key=os.path.getmtime, reverse=True)
-    for path in files[:8]:
+    plan_raw = str(body.get("plan_type") or "").strip() if isinstance(body, dict) else ""
+    plan = f"ChatGPT {plan_raw.capitalize()}" if plan_raw else ""
+    credits_out = None
+    cred = body.get("credits") if isinstance(body, dict) else None
+    if isinstance(cred, dict) and cred.get("has_credits"):
         try:
-            with open(path, "rb") as f:
-                lines = f.read().splitlines()
+            bal = float(cred.get("balance") or 0)
+            if bal > 0:
+                credits_out = {"remaining": round(bal, 2), "unit": "$"}
+        except (ValueError, TypeError):
+            pass
+
+    if not raw_wins:
+        oauth_cache["codex"] = {"checked": int(NOW), "ok": False}
+        return None
+    oauth_cache["codex"] = {
+        "checked": int(NOW), "ok": True, "rawWindows": raw_wins, "plan": plan, "credits": credits_out,
+    }
+    return {"windows": _materialize_windows(raw_wins), "plan": plan, "credits": credits_out, "updated": int(NOW)}
+
+
+def fetch_claude_oauth_usage(oauth_cache):
+    """Lightweight live 5h & weekly quota check via ~/.claude/.credentials.json."""
+    if oauth_cache is None:
+        return None
+    saved = oauth_cache.get("claude")
+    if isinstance(saved, dict):
+        ttl = OAUTH_USAGE_TTL if saved.get("ok") else OAUTH_FAILURE_TTL
+        if NOW - int(saved.get("checked", 0)) < ttl:
+            if not saved.get("ok"):
+                return None
+            return {"windows": _materialize_windows(saved.get("rawWindows")), "updated": int(saved.get("checked", NOW))}
+    creds_path = os.path.join(CLAUDE_DIR, ".credentials.json")
+    try:
+        with open(creds_path) as f:
+            creds = json.load(f)
+    except (OSError, ValueError):
+        return None
+    oauth = creds.get("claudeAiOauth") if isinstance(creds, dict) else None
+    if not isinstance(oauth, dict):
+        return None
+    access = str(oauth.get("accessToken") or "").strip()
+    expires_at = oauth.get("expiresAt")
+    if not access or (isinstance(expires_at, (int, float)) and expires_at / 1000.0 < NOW + 30):
+        return None
+    headers = {
+        "Authorization": "Bearer " + access,
+        "anthropic-beta": "oauth-2025-04-20",
+        "Accept": "application/json",
+        "User-Agent": "claude-code/2.0",
+    }
+    try:
+        req = urllib.request.Request("https://api.anthropic.com/api/oauth/usage", headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as r:
+            body = json.loads(r.read(256 * 1024))
+    except Exception:
+        oauth_cache["claude"] = {"checked": int(NOW), "ok": False}
+        return None
+
+    raw_wins = []
+    if isinstance(body, dict):
+        for key, name, mins in (("five_hour", "5 hours", 300), ("seven_day", "Week", 10080)):
+            w = body.get(key)
+            if not isinstance(w, dict) or w.get("utilization") is None:
+                continue
+            raw_wins.append({
+                "name": name,
+                "used": float(w.get("utilization") or 0),
+                "resets_at": parse_iso_ts(w.get("resets_at")),
+                "minutes": mins,
+            })
+    if not raw_wins:
+        oauth_cache["claude"] = {"checked": int(NOW), "ok": False}
+        return None
+    oauth_cache["claude"] = {"checked": int(NOW), "ok": True, "rawWindows": raw_wins}
+    return {"windows": _materialize_windows(raw_wins), "updated": int(NOW)}
+
+
+def fetch_status(url, cache):
+    if not url:
+        return {"indicator": "none", "description": "Local"}
+    saved = cache.get(url)
+    if isinstance(saved, dict) and isinstance(saved.get("status"), dict):
+        indicator = saved["status"].get("indicator")
+        ttl = STATUS_FAILURE_TTL if indicator in (None, "unknown") else STATUS_TTL
+        if NOW - int(saved.get("checked", 0)) < ttl:
+            return saved["status"]
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "abyssal-shell/ai-usage"})
+        with urllib.request.urlopen(req, timeout=6) as r:
+            raw = r.read(256 * 1024)
+            try:
+                body = json.loads(raw)
+                s = body.get("status") if isinstance(body, dict) else None
+                if isinstance(s, dict):
+                    result = {"indicator": s.get("indicator", "unknown"), "description": s.get("description", "Operational")}
+                else:
+                    result = {"indicator": "none", "description": "Reachable"}
+            except ValueError:
+                result = {"indicator": "none", "description": "Reachable"}
+    except Exception:
+        result = {"indicator": "unknown", "description": "Status unreachable"}
+    cache[url] = {"checked": int(NOW), "status": result}
+    return result
+
+
+# ── Built-in local detectors with real token & cost scanning ─────────────
+def tail_records(path, needle, budget=TAIL_BUDGET):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            pos = f.tell()
+            buffer = b""
+            used = 0
+            while pos > 0 and used < budget:
+                step = min(TAIL_CHUNK, pos)
+                pos -= step
+                f.seek(pos)
+                buffer = f.read(step) + buffer
+                used += step
+                parts = buffer.split(b"\n")
+                buffer = parts[0] if pos > 0 else b""
+                for raw in reversed(parts if pos == 0 else parts[1:]):
+                    if needle in raw:
+                        yield raw
+    except OSError:
+        return
+
+
+def parse_iso_ts(val):
+    if not val or not isinstance(val, str):
+        return None
+    try:
+        return calendar.timegm(time.strptime(val[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return None
+
+
+def resolve_api_key(pid, env_name=""):
+    """Resolve API key from env var, local 0600 secret file, or OpenCode auth.json."""
+    if env_name:
+        v = os.environ.get(env_name, "").strip()
+        if v:
+            return v, "$" + env_name
+    if pid and SAFE_ID.match(pid):
+        sec_path = os.path.join(SECRETS_DIR, pid + ".key")
+        try:
+            with open(sec_path) as f:
+                v = f.read().strip()
+            if v:
+                return v, "saved key"
+        except OSError:
+            pass
+    if pid in ("deepseek", "openrouter"):
+        oc_auth = os.path.join(DATA_HOME, "opencode", "auth.json")
+        try:
+            with open(oc_auth) as f:
+                d = json.load(f)
+            entry = d.get(pid) if isinstance(d, dict) else None
+            if isinstance(entry, dict):
+                v = str(entry.get("key") or entry.get("apiKey") or entry.get("token") or "").strip()
+                if v:
+                    return v, "opencode auth"
+        except (OSError, ValueError):
+            pass
+    return "", ("$" + env_name if env_name else "")
+
+
+def has_saved_key(pid, env_name=""):
+    key, _ = resolve_api_key(pid, env_name)
+    return bool(key)
+
+
+def scan_claude_tokens(cost_window):
+    """Exact recent Claude Code tokens & equivalent API cost (deduplicated per message)."""
+    cutoff = NOW - window_seconds(cost_window)
+    five_h = NOW - 5 * 3600
+    week_c = NOW - 7 * 86400
+    oldest_needed = min(cutoff, week_c)
+    inp = out = cache_r = cache_w = 0
+    est_usd = 0.0
+    h5_tok = w7_tok = 0
+    h5_usd = w7_usd = 0.0
+    daily = [0.0] * 7
+    files = sorted(glob.glob(os.path.join(CLAUDE_DIR, "projects", "*", "*.jsonl")), key=os.path.getmtime, reverse=True)
+    for path in files[:32]:
+        try:
+            mtime = os.path.getmtime(path)
         except OSError:
             continue
-        for raw in reversed(lines):
-            if b'"rate_limits"' not in raw:
+        if mtime < oldest_needed:
+            break
+        try:
+            with open(path, "rb") as f:
+                data = f.read(4 * 1024 * 1024)
+        except OSError:
+            continue
+        # Deduplicate streaming assistant chunks by message.id / requestId (keep final usage).
+        by_msg = {}
+        seq = 0
+        for raw in data.splitlines():
+            if b'"usage"' not in raw:
                 continue
             try:
                 ev = json.loads(raw)
             except ValueError:
                 continue
-            rl = (ev.get("payload") or {}).get("rate_limits") or {}
-            if not rl:
+            msg = ev.get("message") if isinstance(ev.get("message"), dict) else {}
+            u = msg.get("usage") if isinstance(msg.get("usage"), dict) else None
+            if not u:
                 continue
-            wins = []
+            ts = parse_iso_ts(ev.get("timestamp")) or mtime
+            if ts < oldest_needed:
+                continue
+            mid = msg.get("id") or ev.get("requestId") or f"_seq_{seq}"
+            seq += 1
+            by_msg[mid] = (ts, msg.get("model") or "sonnet", u)
+        for ts, model, u in by_msg.values():
+            mi = int(u.get("input_tokens") or 0)
+            mo = int(u.get("output_tokens") or 0)
+            mcr = int(u.get("cache_read_input_tokens") or 0)
+            mcw = int(u.get("cache_creation_input_tokens") or 0)
+            mtot = mi + mo + mcr + mcw
+            c = estimate_cost(model, mi, mo, mcr, mcw, (3.0, 15.0, 0.30, 3.75))
+            if ts >= cutoff:
+                inp += mi; out += mo; cache_r += mcr; cache_w += mcw
+                est_usd += c
+            if ts >= five_h:
+                h5_tok += mtot; h5_usd += c
+            if ts >= week_c:
+                w7_tok += mtot; w7_usd += c
+                bidx = day_bucket_index(ts)
+                if bidx is not None:
+                    daily[bidx] += c
+    total = inp + out + cache_r + cache_w
+    tokens = {"input": inp, "output": out, "cache": cache_r + cache_w, "total": total}
+    rolling = {"fiveHourTokens": h5_tok, "fiveHourCost": round(h5_usd, 2), "weekTokens": w7_tok, "weekCost": round(w7_usd, 2)}
+    return tokens, round(est_usd, 2), ([round(x, 2) for x in daily] if any(daily) else []), rolling
+
+
+def probe_claude(cost_window, oauth_cache=None):
+    wins, updated, model = [], None, ""
+    source_parts = []
+    try:
+        with open(os.path.join(STATE, "claude-usage.json")) as f:
+            d = json.load(f)
+        rl = d.get("rate_limits") or {}
+        for key, name, mins in (("five_hour", "5 hours", 300), ("seven_day", "Week", 10080)):
+            w = rl.get(key)
+            if w:
+                wins.append(window(name, w.get("used_percentage"), w.get("resets_at"), mins))
+        updated = d.get("updated")
+        model = d.get("model", "")
+        if wins:
+            source_parts.append("claude-statusline")
+    except (OSError, ValueError):
+        pass
+
+    # Refresh live 5h/weekly limits from Anthropic OAuth if statusline file is missing or stale.
+    if oauth_cache is not None and (not wins or not updated or (NOW - float(updated) > OAUTH_USAGE_TTL)):
+        live = fetch_claude_oauth_usage(oauth_cache)
+        if live and live.get("windows"):
+            wins = live["windows"]
+            updated = live.get("updated") or int(NOW)
+            source_parts = ["oauth/usage"]
+
+    tokens, est_cost, daily, rolling = scan_claude_tokens(cost_window)
+    if not wins and tokens["total"] == 0 and rolling["weekTokens"] == 0:
+        return None
+    if tokens["total"] > 0 or rolling["weekTokens"] > 0:
+        source_parts.append("~/.claude")
+    return {
+        "windows": wins, "updated": updated, "model": model,
+        "tokens": tokens, "estCostUsd": est_cost, "daily": daily, "rolling": rolling,
+        "sourceLabel": " + ".join(source_parts) if source_parts else "~/.claude",
+    }
+
+
+def _scan_codex_session_limits(files):
+    """Fallback: read most recent valid rate_limits from ~/.codex/sessions (preferring limit_id='codex')."""
+    fallback = ([], None)
+    for path in files[:12]:
+        for raw in tail_records(path, b'"rate_limits"'):
+            try:
+                ev = json.loads(raw)
+            except ValueError:
+                continue
+            rl = (ev.get("payload") or {}).get("rate_limits") or {}
+            if not isinstance(rl, dict) or not rl:
+                continue
+            cur = []
             for key in ("primary", "secondary"):
                 w = rl.get(key)
-                if not w:
+                if not isinstance(w, dict):
                     continue
                 mins = w.get("window_minutes") or 0
-                name = "5 hours" if mins == 300 else "Week" if mins == 10080 else (f"{mins // 60} hours" if mins else key)
-                wins.append(window(name, w.get("used_percent"), w.get("resets_at"), mins))
-            # Codex also logs other limits (e.g. "premium") with no windows;
-            # keep looking for the newest record that has them.
-            if not wins:
+                name = "5 hours" if 240 <= mins <= 360 else "Week" if mins >= 9000 else (f"{mins // 60} hours" if mins else key)
+                cur.append(window(name, w.get("used_percent"), w.get("resets_at"), mins))
+            if not cur:
                 continue
             ts = ev.get("timestamp")
+            upd = parse_iso_ts(ts) or int(os.path.getmtime(path))
+            if (rl.get("limit_id") or "codex") == "codex":
+                return cur, upd
+            if not fallback[0]:
+                fallback = (cur, upd)
+    return fallback
+
+
+def probe_codex(cost_window, oauth_cache=None):
+    files = sorted(glob.glob(os.path.join(CODEX, "*", "*", "*", "*.jsonl")), key=os.path.getmtime, reverse=True)
+    wins, updated, plan, credits_out = [], None, "", None
+    source_parts = []
+
+    live = fetch_codex_wham_usage(oauth_cache)
+    if live and live.get("windows"):
+        wins = live["windows"]
+        updated = live.get("updated") or int(NOW)
+        plan = live.get("plan") or ""
+        credits_out = live.get("credits")
+        source_parts.append("wham/usage")
+    elif files:
+        wins, updated = _scan_codex_session_limits(files)
+
+    # Aggregate token totals, estimated API price & rolling 5h/7d across recent Codex sessions.
+    cutoff = NOW - window_seconds(cost_window)
+    five_h = NOW - 5 * 3600
+    week_c = NOW - 7 * 86400
+    oldest_needed = min(cutoff, week_c)
+    inp = out = cache_r = 0
+    est_usd = 0.0
+    h5_tok = w7_tok = 0
+    h5_usd = w7_usd = 0.0
+    daily = [0.0] * 7
+    for path in files[:40]:
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            continue
+        if mtime < oldest_needed:
+            break
+        bidx = day_bucket_index(mtime)
+        for raw in tail_records(path, b'"total_token_usage"', budget=512 * 1024):
             try:
-                updated = calendar.timegm(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")) if ts else int(os.path.getmtime(path))
-            except (ValueError, TypeError):
-                updated = int(os.path.getmtime(path))
-            return {"windows": wins, "updated": updated}
+                ev = json.loads(raw)
+            except ValueError:
+                continue
+            ttu = ((ev.get("payload") or {}).get("info") or {}).get("total_token_usage") or {}
+            if not ttu:
+                continue
+            si = int(ttu.get("input_tokens") or 0)
+            scr = int(ttu.get("cached_input_tokens") or 0)
+            so = int(ttu.get("output_tokens") or 0)
+            uncached = max(0, si - scr)
+            mtot = uncached + scr + so
+            c = estimate_cost("codex", uncached, so, scr, 0, (2.5, 10.0, 0.25, 0.0))
+            if mtime >= cutoff:
+                inp += uncached; cache_r += scr; out += so
+                est_usd += c
+            if mtime >= five_h:
+                h5_tok += mtot; h5_usd += c
+            if mtime >= week_c:
+                w7_tok += mtot; w7_usd += c
+                if bidx is not None:
+                    daily[bidx] += c
+            break
+    total = inp + out + cache_r
+    if not wins and total == 0 and w7_tok == 0:
+        return None
+    if files:
+        source_parts.append("~/.codex")
+    tokens = {"input": inp, "output": out, "cache": cache_r, "total": total} if total > 0 else None
+    rolling = {"fiveHourTokens": h5_tok, "fiveHourCost": round(h5_usd, 2), "weekTokens": w7_tok, "weekCost": round(w7_usd, 2)} if (h5_tok > 0 or w7_tok > 0) else None
+    return {
+        "windows": wins,
+        "updated": updated or (int(os.path.getmtime(files[0])) if files else int(NOW)),
+        "model": plan,
+        "credits": credits_out,
+        "tokens": tokens,
+        "estCostUsd": (round(est_usd, 2) if total > 0 else None),
+        "daily": ([round(x, 2) for x in daily] if any(daily) else []),
+        "rolling": rolling,
+        "sourceLabel": " + ".join(source_parts) if source_parts else "~/.codex/sessions",
+    }
+
+
+def probe_opencode(cost_window):
+    if not os.path.isfile(OPENCODE_DB):
+        return None
+    cutoff_ms = int((NOW - window_seconds(cost_window)) * 1000)
+    week_ms = int((NOW - 7 * 86400) * 1000)
+    try:
+        con = sqlite3.connect(f"file:{OPENCODE_DB}?mode=ro", uri=True, timeout=1.0)
+        cur = con.cursor()
+        row = cur.execute(
+            "SELECT COALESCE(SUM(cost),0), COALESCE(SUM(tokens_input),0), COALESCE(SUM(tokens_output),0), "
+            "COALESCE(SUM(tokens_reasoning),0), COALESCE(SUM(tokens_cache_read),0), COALESCE(SUM(tokens_cache_write),0), "
+            "COUNT(*), MAX(time_updated) FROM session WHERE time_updated >= ?",
+            (cutoff_ms,),
+        ).fetchone()
+        latest = cur.execute("SELECT model, time_updated FROM session ORDER BY time_updated DESC LIMIT 1").fetchone()
+        daily_rows = cur.execute(
+            "SELECT time_updated, COALESCE(cost,0), COALESCE(tokens_input,0)+COALESCE(tokens_output,0) "
+            "FROM session WHERE time_updated >= ?",
+            (week_ms,),
+        ).fetchall()
+        con.close()
+    except Exception as e:
+        return {"error": f"OpenCode DB: {e}", "windows": [], "sourceLabel": "opencode.db"}
+
+    cost_sum, ti, to, tr, tcr, tcw, sess_count, last_ms = row or (0, 0, 0, 0, 0, 0, 0, 0)
+    model_str = ""
+    if latest and latest[0]:
+        try:
+            m = json.loads(latest[0])
+            model_str = m.get("id") or ""
+            if m.get("providerID"):
+                model_str = f"{m['providerID']}/{model_str}" if model_str else m["providerID"]
+        except ValueError:
+            model_str = str(latest[0])
+    daily = [0.0] * 7
+    for ts_ms, scost, stoks in daily_rows:
+        bidx = day_bucket_index(ts_ms / 1000.0)
+        if bidx is not None:
+            daily[bidx] += float(scost) if scost else (float(stoks) / 100000.0)
+    total = int(ti) + int(to) + int(tr) + int(tcr) + int(tcw)
+    if total == 0 and not latest:
+        return None
+    updated = int((last_ms or (latest[1] if latest else 0)) / 1000) if (last_ms or (latest and latest[1])) else int(os.path.getmtime(OPENCODE_DB))
+    return {
+        "windows": [],
+        "model": model_str,
+        "tokens": {"input": int(ti), "output": int(to) + int(tr), "cache": int(tcr) + int(tcw), "total": total},
+        "estCostUsd": round(float(cost_sum), 2),
+        "daily": [round(x, 3) for x in daily] if any(daily) else [],
+        "detail": f"{int(sess_count)} session(s) in window",
+        "updated": updated,
+        "sourceLabel": "opencode.db",
+    }
+
+
+def probe_gemini(cost_window):
+    """Read Antigravity CLI (~/.gemini/antigravity-cli) transcripts for tokens, cost, model & 5h/weekly usage."""
+    explicit_wins, explicit_credits, explicit_model, explicit_updated = [], None, "", None
+    for path in (os.path.join(STATE, "gemini-usage.json"), os.path.join(GEMINI, "usage.json")):
+        try:
+            with open(path) as f:
+                d = json.load(f)
+            if isinstance(d, dict) and (d.get("windows") or d.get("credits")):
+                explicit_wins = [window(w.get("name", "Quota"), w.get("used"), w.get("resets_at"), w.get("minutes")) for w in (d.get("windows") or [])]
+                explicit_credits = d.get("credits")
+                explicit_model = d.get("model", "")
+                explicit_updated = d.get("updated") or int(os.path.getmtime(path))
+                break
+        except (OSError, ValueError):
+            pass
+
+    transcripts = sorted(
+        glob.glob(os.path.join(GEMINI, "antigravity-cli", "brain", "*", ".system_generated", "logs", "transcript.jsonl")),
+        key=os.path.getmtime, reverse=True,
+    )
+    if not transcripts and not explicit_wins:
+        return None
+
+    cutoff = NOW - window_seconds(cost_window)
+    five_h = NOW - 5 * 3600
+    week_c = NOW - 7 * 86400
+    oldest_needed = min(cutoff, week_c)
+    inp = out = cache_r = 0
+    est_usd = 0.0
+    h5_tok = w7_tok = 0
+    h5_usd = w7_usd = 0.0
+    daily = [0.0] * 7
+    newest_ts = explicit_updated or 0
+    latest_model = explicit_model
+    turns_in_window = 0
+
+    for path in transcripts[:40]:
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            continue
+        if mtime > newest_ts:
+            newest_ts = int(mtime)
+        if mtime < oldest_needed:
+            continue
+        try:
+            with open(path, "rb") as f:
+                data = f.read(4 * 1024 * 1024)
+        except OSError:
+            continue
+        for raw in data.splitlines():
+            if b'"input_tokens"' not in raw and b'"output_tokens"' not in raw:
+                continue
+            try:
+                ev = json.loads(raw)
+            except ValueError:
+                continue
+            mi_raw = int(ev.get("input_tokens") or 0)
+            mo = int(ev.get("output_tokens") or 0)
+            mcr = int(ev.get("cache_read_tokens") or 0)
+            if mi_raw == 0 and mo == 0 and mcr == 0:
+                continue
+            ts = parse_iso_ts(ev.get("created_at")) or mtime
+            model = str(ev.get("model") or "")
+            if model and ts >= newest_ts - 5:
+                latest_model = model
+            elif model and not latest_model:
+                latest_model = model
+            if ts > newest_ts:
+                newest_ts = int(ts)
+            if ts < oldest_needed:
+                continue
+            uncached = max(0, mi_raw - mcr)
+            mtot = uncached + mcr + mo
+            c = estimate_cost(model or "gemini", uncached, mo, mcr, 0, (1.25, 10.0, 0.31, 0.0))
+            if ts >= cutoff:
+                inp += uncached; out += mo; cache_r += mcr
+                est_usd += c
+                turns_in_window += 1
+            if ts >= five_h:
+                h5_tok += mtot; h5_usd += c
+            if ts >= week_c:
+                w7_tok += mtot; w7_usd += c
+                bidx = day_bucket_index(ts)
+                if bidx is not None:
+                    daily[bidx] += c
+
+    total = inp + out + cache_r
+    return {
+        "windows": explicit_wins,
+        "credits": explicit_credits,
+        "model": latest_model,
+        "tokens": {"input": inp, "output": out, "cache": cache_r, "total": total},
+        "estCostUsd": round(est_usd, 2),
+        "daily": [round(x, 2) for x in daily] if any(daily) else [],
+        "rolling": {"fiveHourTokens": h5_tok, "fiveHourCost": round(h5_usd, 2), "weekTokens": w7_tok, "weekCost": round(w7_usd, 2)},
+        "detail": f"{turns_in_window} AGY turn(s) in window · {len(transcripts)} conversation(s)",
+        "updated": newest_ts or int(NOW),
+        "sourceLabel": "antigravity-cli",
+    }
+
+
+def probe_openrouter(spec):
+    env_name = spec.get("authEnv") or "OPENROUTER_API_KEY"
+    key, key_src = resolve_api_key("openrouter", env_name)
+    if not key:
+        return None
+    req = urllib.request.Request(
+        "https://openrouter.ai/api/v1/auth/key",
+        headers={"Authorization": f"Bearer {key}", "User-Agent": "abyssal-shell/ai-usage"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            body = json.load(r).get("data") or {}
+    except Exception as e:
+        return {"error": f"OpenRouter request failed: {e}", "windows": [], "sourceLabel": key_src}
+    limit = body.get("limit")
+    usage = float(body.get("usage") or 0)
+    remaining = body.get("limit_remaining")
+    daily = body.get("usage_daily")
+    monthly = body.get("usage_monthly")
+    credits = {"used": round(usage, 2), "limit": round(float(limit), 2) if limit else None,
+               "remaining": round(float(remaining), 2) if remaining is not None else None, "unit": "$"}
+    wins = []
+    if limit and float(limit) > 0:
+        wins.append(window("Credit limit", (usage / float(limit)) * 100.0))
+    parts = []
+    if daily is not None:
+        parts.append(f"today ${float(daily):.2f}")
+    if monthly is not None:
+        parts.append(f"month ${float(monthly):.2f}")
+    return {
+        "windows": wins, "credits": credits,
+        "estCostUsd": round(float(monthly if monthly is not None else usage), 2),
+        "detail": " · ".join(parts), "updated": int(NOW), "sourceLabel": key_src,
+    }
+
+
+def probe_ollama(spec):
+    base = (spec.get("url") or "http://127.0.0.1:11434").rstrip("/")
+    try:
+        with urllib.request.urlopen(base + "/api/ps", timeout=1.5) as r:
+            ps = json.load(r)
+        with urllib.request.urlopen(base + "/api/tags", timeout=1.5) as r:
+            tags = json.load(r)
+    except Exception:
+        return None
+    running = ps.get("models") or []
+    installed = tags.get("models") or []
+    loaded_names = []
+    vram_total = 0
+    for m in running:
+        loaded_names.append(m.get("name") or m.get("model") or "model")
+        vram_total += int(m.get("size_vram") or m.get("size") or 0)
+    summary = ", ".join(loaded_names[:2]) + (f" · {format_bytes(vram_total)} VRAM" if vram_total else "") if loaded_names else "Idle (no model loaded)"
+    return {
+        "windows": [],
+        "model": f"{len(running)} loaded",
+        "detail": f"{summary} · {len(installed)} installed",
+        "updated": int(NOW),
+        "sourceLabel": base.replace("http://", "").replace("https://", ""),
+        "local": True,
+    }
+
+
+def probe_deepseek(spec, cost_window="7d"):
+    env_name = spec.get("authEnv") or "DEEPSEEK_API_KEY"
+    key, key_src = resolve_api_key("deepseek", env_name)
+    # Also scan local OpenCode DB for DeepSeek session spend/tokens if present.
+    ds_tokens, ds_cost, ds_daily = None, None, []
+    if os.path.isfile(OPENCODE_DB):
+        try:
+            cutoff_ms = int((NOW - window_seconds(cost_window)) * 1000)
+            week_ms = int((NOW - 7 * 86400) * 1000)
+            con = sqlite3.connect(f"file:{OPENCODE_DB}?mode=ro", uri=True, timeout=1.0)
+            cur = con.cursor()
+            row = cur.execute(
+                "SELECT COALESCE(SUM(cost),0), COALESCE(SUM(tokens_input),0), COALESCE(SUM(tokens_output),0), "
+                "COALESCE(SUM(tokens_reasoning),0), COALESCE(SUM(tokens_cache_read),0), COALESCE(SUM(tokens_cache_write),0) "
+                "FROM session WHERE time_updated >= ? AND model LIKE '%deepseek%'",
+                (cutoff_ms,),
+            ).fetchone()
+            drows = cur.execute(
+                "SELECT time_updated, COALESCE(cost,0) FROM session WHERE time_updated >= ? AND model LIKE '%deepseek%'",
+                (week_ms,),
+            ).fetchall()
+            con.close()
+            if row and (row[1] + row[2] + row[3] + row[4] + row[5]) > 0:
+                tot = int(row[1] + row[2] + row[3] + row[4] + row[5])
+                ds_tokens = {"input": int(row[1]), "output": int(row[2] + row[3]), "cache": int(row[4] + row[5]), "total": tot}
+                ds_cost = round(float(row[0]), 2)
+                ds_daily = [0.0] * 7
+                for ts_ms, sc in drows:
+                    bidx = day_bucket_index(ts_ms / 1000.0)
+                    if bidx is not None:
+                        ds_daily[bidx] += float(sc)
+                ds_daily = [round(x, 3) for x in ds_daily] if any(ds_daily) else []
+        except Exception:
+            pass
+    if not key:
+        if ds_tokens:
+            return {"windows": [], "tokens": ds_tokens, "estCostUsd": ds_cost, "daily": ds_daily,
+                    "detail": "Local OpenCode usage · add API key in Settings for live balance", "updated": int(NOW), "sourceLabel": "opencode.db"}
+        return None
+    req = urllib.request.Request(
+        "https://api.deepseek.com/user/balance",
+        headers={"Authorization": f"Bearer {key}", "User-Agent": "abyssal-shell/ai-usage"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            body = json.load(r)
+    except Exception as e:
+        return {"error": f"DeepSeek API failed: {e}", "windows": [], "tokens": ds_tokens, "estCostUsd": ds_cost, "sourceLabel": key_src}
+    infos = body.get("balance_infos") or []
+    if not infos:
+        return {"windows": [], "tokens": ds_tokens, "estCostUsd": ds_cost, "daily": ds_daily,
+                "detail": "API connected" + (" · available" if body.get("is_available") else ""),
+                "updated": int(NOW), "sourceLabel": f"api.deepseek.com ({key_src})"}
+    first = infos[0]
+    bal = float(first.get("total_balance") or 0)
+    cur_code = first.get("currency") or "USD"
+    return {
+        "windows": [],
+        "credits": {"remaining": round(bal, 2), "unit": "$" if cur_code == "USD" else cur_code + " "},
+        "tokens": ds_tokens,
+        "estCostUsd": ds_cost,
+        "daily": ds_daily,
+        "detail": f"Granted {first.get('granted_balance', '0')} · Topped up {first.get('topped_up_balance', '0')}",
+        "updated": int(NOW),
+        "sourceLabel": f"api.deepseek.com ({key_src})",
+    }
+
+
+def probe_copilot():
+    auth_dir = os.path.join(CONFIG_HOME, "github-copilot")
+    if os.path.isdir(auth_dir):
+        files = [os.path.join(auth_dir, f) for f in os.listdir(auth_dir)]
+        mtime = max((int(os.path.getmtime(p)) for p in files), default=int(os.path.getmtime(auth_dir)))
+        return {"windows": [], "detail": "Local Copilot credentials detected", "updated": mtime, "sourceLabel": "~/.config/github-copilot"}
     return None
 
 
-def status(url):
+def probe_cursor():
+    cursor_dir = os.path.join(CONFIG_HOME, "Cursor")
+    if os.path.isdir(cursor_dir):
+        return {"windows": [], "detail": "Local Cursor config detected", "updated": int(os.path.getmtime(cursor_dir)), "sourceLabel": "~/.config/Cursor"}
+    return None
+
+
+# ── Custom universal probes ──────────────────────────────────────────────
+def parse_generic_payload(data, spec, source_label):
+    if not isinstance(data, dict):
+        return {"error": "Expected JSON object", "windows": [], "sourceLabel": source_label}
+    if isinstance(data.get("windows"), list):
+        wins = [window(w.get("name", "Quota"), w.get("used"), w.get("resets_at"), w.get("minutes")) for w in data["windows"] if isinstance(w, dict)]
+        return {
+            "windows": wins,
+            "credits": data.get("credits"),
+            "tokens": data.get("tokens"),
+            "estCostUsd": data.get("estCostUsd"),
+            "daily": data.get("daily") if isinstance(data.get("daily"), list) else [],
+            "model": str(data.get("model") or ""),
+            "detail": str(data.get("detail") or ""),
+            "updated": data.get("updated") or int(NOW),
+            "sourceLabel": source_label,
+        }
+    used = extract_path(data, spec.get("usedPath"))
+    limit = extract_path(data, spec.get("limitPath"))
+    remaining = extract_path(data, spec.get("remainingPath"))
+    resets = extract_path(data, spec.get("resetPath"))
+    model = extract_path(data, spec.get("modelPath"))
+    unit = spec.get("unit") or "%"
+    wins = []
+    credits = None
+    est_cost = None
+    if used is not None and limit is not None and float(limit) > 0:
+        pct = (float(used) / float(limit)) * 100.0
+        wins.append(window(spec.get("windowName") or "Quota", pct, resets))
+        if unit != "%":
+            credits = {"used": round(float(used), 2), "limit": round(float(limit), 2),
+                       "remaining": round(max(0.0, float(limit) - float(used)), 2), "unit": unit}
+            est_cost = round(float(used), 2)
+    elif used is not None:
+        if unit == "%":
+            wins.append(window(spec.get("windowName") or "Quota", float(used), resets))
+        else:
+            credits = {"used": round(float(used), 2), "unit": unit}
+            est_cost = round(float(used), 2)
+    elif remaining is not None:
+        credits = {"remaining": round(float(remaining), 2), "unit": unit}
+        if limit is not None and float(limit) > 0:
+            pct = max(0.0, min(100.0, ((float(limit) - float(remaining)) / float(limit)) * 100.0))
+            wins.append(window(spec.get("windowName") or "Quota", pct, resets))
+            credits["limit"] = round(float(limit), 2)
+            credits["used"] = round(max(0.0, float(limit) - float(remaining)), 2)
+            est_cost = credits["used"]
+    return {
+        "windows": wins,
+        "credits": credits,
+        "estCostUsd": est_cost,
+        "model": str(model or ""),
+        "detail": "" if (wins or credits) else "Connected (no mapped numeric fields found)",
+        "updated": int(NOW),
+        "sourceLabel": source_label,
+    }
+
+
+def probe_http_json(spec):
+    url = spec.get("url") or ""
+    if not url:
+        return {"error": "No endpoint URL configured", "windows": []}
+    headers = {"User-Agent": "abyssal-shell/ai-usage", "Accept": "application/json"}
+    auth_env = spec.get("authEnv") or ""
+    token, key_src = resolve_api_key(spec.get("id", ""), auth_env)
+    if auth_env and not token:
+        return {"error": f"Set ${auth_env} or save key in AI Settings", "windows": [], "sourceLabel": "$" + auth_env}
+    if token:
+        headers[spec.get("authHeader") or "Authorization"] = (spec.get("authPrefix") if spec.get("authPrefix") is not None else "Bearer ") + token
     try:
-        with urllib.request.urlopen(url, timeout=8) as r:
-            s = json.load(r).get("status") or {}
-        return {"indicator": s.get("indicator", "unknown"), "description": s.get("description", "")}
-    except Exception:
-        return {"indicator": "unknown", "description": "Status page unreachable"}
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.loads(r.read(512 * 1024))
+    except Exception as e:
+        return {"error": str(e), "windows": [], "sourceLabel": "http_json"}
+    return parse_generic_payload(data, spec, key_src or "http_json")
 
 
-print(json.dumps({
-    "claude": claude(),
-    "codex": codex(),
-    "status": {
-        "claude": status("https://status.claude.com/api/v2/status.json"),
-        "openai": status("https://status.openai.com/api/v2/status.json"),
-    },
-    "checked": int(NOW),
-}))
+def probe_openai_compat(spec):
+    base = (spec.get("url") or "").rstrip("/")
+    if not base:
+        return {"error": "No base URL configured", "windows": []}
+    url = base if base.endswith("/models") else base + "/models"
+    headers = {"User-Agent": "abyssal-shell/ai-usage", "Accept": "application/json"}
+    auth_env = spec.get("authEnv") or ""
+    token, _ = resolve_api_key(spec.get("id", ""), auth_env)
+    if auth_env and not token:
+        return {"error": f"Set ${auth_env} or save key in AI Settings", "windows": [], "sourceLabel": "$" + auth_env}
+    if token:
+        headers[spec.get("authHeader") or "Authorization"] = (spec.get("authPrefix") if spec.get("authPrefix") is not None else "Bearer ") + token
+    t0 = time.time()
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=6) as r:
+            data = json.loads(r.read(512 * 1024))
+    except Exception as e:
+        return {"error": str(e), "windows": [], "sourceLabel": "openai_compat"}
+    ms = int((time.time() - t0) * 1000)
+    models = data.get("data") if isinstance(data, dict) and isinstance(data.get("data"), list) else []
+    first = (models[0].get("id") if models and isinstance(models[0], dict) else "") or ""
+    host = re.sub(r"^https?://", "", base).split("/")[0]
+    return {
+        "windows": [],
+        "model": first,
+        "detail": f"{len(models)} model(s) ready · {ms} ms",
+        "updated": int(NOW),
+        "sourceLabel": host,
+    }
+
+
+def probe_command(spec):
+    cmd_str = spec.get("command") or ""
+    if not cmd_str:
+        return {"error": "No command configured", "windows": []}
+    try:
+        argv = shlex.split(cmd_str)
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=10)
+    except Exception as e:
+        return {"error": str(e), "windows": [], "sourceLabel": "command"}
+    if p.returncode != 0:
+        return {"error": (p.stderr or p.stdout).strip()[-200:] or f"Exit {p.returncode}", "windows": [], "sourceLabel": "command"}
+    try:
+        data = json.loads(p.stdout)
+    except ValueError as e:
+        return {"error": f"Invalid JSON output: {e}", "windows": [], "sourceLabel": "command"}
+    return parse_generic_payload(data, spec, "command")
+
+
+def probe_json_file(spec):
+    raw_path = os.path.expanduser(spec.get("filePath") or "")
+    if not raw_path:
+        return {"error": "No file path configured", "windows": []}
+    try:
+        with open(raw_path) as f:
+            text = f.read(1024 * 1024).strip()
+        if "\n" in text and not text.startswith("{"):
+            text = [l for l in text.splitlines() if l.strip()][-1]
+        data = json.loads(text)
+    except Exception as e:
+        return {"error": str(e), "windows": [], "sourceLabel": os.path.basename(raw_path)}
+    out = parse_generic_payload(data, spec, os.path.basename(raw_path))
+    try:
+        out["updated"] = int(os.path.getmtime(raw_path))
+    except OSError:
+        pass
+    return out
+
+
+def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None):
+    kind = spec.get("kind") or "status_only"
+    st = fetch_status(spec.get("statusUrl") or "", status_cache)
+    reading = None
+    if kind == "builtin:claude":
+        reading = probe_claude(cost_window, oauth_cache)
+    elif kind == "builtin:codex":
+        reading = probe_codex(cost_window, oauth_cache)
+    elif kind == "builtin:opencode":
+        reading = probe_opencode(cost_window)
+    elif kind == "builtin:gemini":
+        reading = probe_gemini(cost_window)
+    elif kind == "builtin:openrouter":
+        reading = probe_openrouter(spec)
+    elif kind == "builtin:ollama":
+        reading = probe_ollama(spec)
+    elif kind == "builtin:copilot":
+        reading = probe_copilot()
+    elif kind == "builtin:cursor":
+        reading = probe_cursor()
+    elif kind == "builtin:deepseek":
+        reading = probe_deepseek(spec, cost_window)
+    elif kind == "http_json":
+        reading = probe_http_json(spec)
+    elif kind == "openai_compat":
+        reading = probe_openai_compat(spec)
+    elif kind == "command":
+        reading = probe_command(spec)
+    elif kind == "json_file":
+        reading = probe_json_file(spec)
+    elif kind == "status_only":
+        reading = {"windows": [], "detail": st.get("description") or "Status monitor", "updated": int(NOW), "sourceLabel": "status"}
+
+    windows = (reading or {}).get("windows") or []
+    primary = windows[0]["used"] if windows else None
+    secondary = windows[1]["used"] if len(windows) > 1 else None
+    return {
+        "id": spec["id"],
+        "name": spec["name"],
+        "short": spec.get("short") or spec["name"][0].upper(),
+        "icon": spec.get("icon") or "gauge",
+        "kind": kind,
+        "custom": spec["id"] not in BUILTIN_BY_ID,
+        "enabled": spec.get("enabled", True),
+        "status": st,
+        "statusLink": spec.get("statusLink") or spec.get("statusUrl") or "",
+        "available": reading is not None and not reading.get("error"),
+        "error": (reading or {}).get("error") or "",
+        "hint": spec.get("hint") or "",
+        "windows": windows,
+        "credits": (reading or {}).get("credits"),
+        "tokens": (reading or {}).get("tokens"),
+        "estCostUsd": (reading or {}).get("estCostUsd"),
+        "daily": (reading or {}).get("daily") or [],
+        "rolling": (reading or {}).get("rolling"),
+        "model": (reading or {}).get("model") or "",
+        "detail": (reading or {}).get("detail") or "",
+        "sourceLabel": (reading or {}).get("sourceLabel") or kind,
+        "updated": (reading or {}).get("updated"),
+        "primaryUsed": primary,
+        "secondaryUsed": secondary,
+        "local": bool((reading or {}).get("local")),
+        "hasKey": has_saved_key(spec["id"], spec.get("authEnv", "")),
+        "config": spec,
+    }
+
+
+def resolved_catalog(cfg):
+    enabled_map = cfg.get("enabled") if isinstance(cfg.get("enabled"), dict) else {}
+    custom_list = cfg.get("custom") if isinstance(cfg.get("custom"), list) else []
+    custom_by_id = {c["id"]: c for c in custom_list if isinstance(c, dict) and "id" in c}
+    items = []
+    for base in BUILTIN_CATALOG:
+        merged = dict(base)
+        if base["id"] in custom_by_id:
+            merged.update(custom_by_id[base["id"]])
+        if base["id"] in enabled_map:
+            merged["enabled"] = bool(enabled_map[base["id"]])
+        elif base["id"] == "opencode":
+            merged["enabled"] = os.path.isfile(OPENCODE_DB)
+        else:
+            merged["enabled"] = bool(base.get("defaultEnabled", False))
+        merged["builtin"] = True
+        items.append(merged)
+    for c in custom_list:
+        if isinstance(c, dict) and c.get("id") and c["id"] not in BUILTIN_BY_ID:
+            entry = dict(c)
+            entry["builtin"] = False
+            entry["enabled"] = enabled_map.get(c["id"], c.get("enabled", True))
+            items.append(entry)
+    return items
+
+
+def collect_all():
+    cfg = load_config()
+    prefs = resolved_prefs(cfg)
+    status_cache = read_status_cache()
+    oauth_cache = read_oauth_cache()
+    catalog = resolved_catalog(cfg)
+    providers = [probe_provider(spec, status_cache, prefs["costWindow"], oauth_cache) for spec in catalog if spec.get("enabled")]
+    by_id = {p["id"]: p for p in providers}
+    claude_p = by_id.get("claude")
+    codex_p = by_id.get("codex")
+    out = {
+        "providers": providers,
+        "prefs": prefs,
+        "catalog": [{"id": c["id"], "name": c["name"], "short": c.get("short", c["name"][0].upper()),
+                     "icon": c.get("icon", "gauge"), "kind": c.get("kind", "status_only"),
+                     "builtin": c["builtin"], "enabled": bool(c.get("enabled")),
+                     "hasKey": has_saved_key(c["id"], c.get("authEnv", "")),
+                     "hint": c.get("hint", ""), "config": c} for c in catalog],
+        "claude": {"windows": claude_p["windows"], "updated": claude_p["updated"], "model": claude_p["model"]} if (claude_p and claude_p["available"]) else None,
+        "codex": {"windows": codex_p["windows"], "updated": codex_p["updated"]} if (codex_p and codex_p["available"]) else None,
+        "status": {
+            "claude": claude_p["status"] if claude_p else {"indicator": "unknown", "description": ""},
+            "openai": codex_p["status"] if codex_p else {"indicator": "unknown", "description": ""},
+        },
+        "checked": int(NOW),
+    }
+    save_status_cache(status_cache)
+    save_oauth_cache(oauth_cache)
+    return out
+
+
+def cmd_toggle(pid, enabled_str):
+    if not SAFE_ID.match(pid):
+        raise ValueError("Invalid provider id")
+    enabled = str(enabled_str).lower() in ("1", "true", "yes", "on")
+    cfg = load_config()
+    cfg.setdefault("enabled", {})[pid] = enabled
+    save_config(cfg)
+    return {"ok": True, "id": pid, "enabled": enabled}
+
+
+def cmd_save(raw_json):
+    spec = validate_provider_spec(json.loads(raw_json))
+    cfg = load_config()
+    custom = [c for c in (cfg.get("custom") or []) if isinstance(c, dict) and c.get("id") != spec["id"]]
+    custom.append(spec)
+    cfg["custom"] = custom
+    cfg.setdefault("enabled", {})[spec["id"]] = spec["enabled"]
+    save_config(cfg)
+    return {"ok": True, "provider": spec}
+
+
+def cmd_delete(pid):
+    if not SAFE_ID.match(pid):
+        raise ValueError("Invalid provider id")
+    cfg = load_config()
+    cfg["custom"] = [c for c in (cfg.get("custom") or []) if isinstance(c, dict) and c.get("id") != pid]
+    if pid not in BUILTIN_BY_ID:
+        (cfg.get("enabled") or {}).pop(pid, None)
+    else:
+        cfg.setdefault("enabled", {})[pid] = False
+    save_config(cfg)
+    return {"ok": True, "id": pid}
+
+
+def cmd_prefs(raw_json):
+    changes = json.loads(raw_json)
+    if not isinstance(changes, dict):
+        raise ValueError("Prefs must be an object")
+    cfg = load_config()
+    cur = resolved_prefs(cfg)
+    for k, v in changes.items():
+        if k == "costWindow" and v in ("today", "7d", "30d"):
+            cur[k] = v
+        elif k in ("showCost", "showTokens", "showLimits", "showPace", "showSparkline") and isinstance(v, bool):
+            cur[k] = v
+        elif k == "currency" and v in ("$", "€", "£"):
+            cur[k] = v
+        elif k == "refreshMinutes" and type(v) is int and 1 <= v <= 60:
+            cur[k] = v
+        else:
+            raise ValueError("Invalid preference: " + str(k))
+    cfg["prefs"] = cur
+    save_config(cfg)
+    return {"ok": True, "prefs": cur}
+
+
+def cmd_set_key(pid, raw_key=None):
+    if not SAFE_ID.match(pid):
+        raise ValueError("Invalid provider id")
+    key = (sys.stdin.read() if raw_key is None else str(raw_key)).strip()
+    sec_path = os.path.join(SECRETS_DIR, pid + ".key")
+    if not key:
+        try:
+            os.unlink(sec_path)
+        except FileNotFoundError:
+            pass
+        return {"ok": True, "id": pid, "hasKey": False}
+    os.makedirs(SECRETS_DIR, mode=0o700, exist_ok=True)
+    fd = os.open(sec_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, (key + "\n").encode("utf-8"))
+    finally:
+        os.close(fd)
+    return {"ok": True, "id": pid, "hasKey": True}
+
+
+def cmd_test(raw_json):
+    spec = validate_provider_spec(json.loads(raw_json))
+    status_cache = read_status_cache()
+    result = probe_provider(spec, status_cache)
+    save_status_cache(status_cache)
+    return result
+
+
+def main():
+    args = sys.argv[1:]
+    try:
+        if not args or args[0] == "collect":
+            json.dump(collect_all(), sys.stdout)
+        elif args[0] == "toggle" and len(args) == 3:
+            json.dump(cmd_toggle(args[1], args[2]), sys.stdout)
+        elif args[0] == "save" and len(args) == 2:
+            json.dump(cmd_save(args[1]), sys.stdout)
+        elif args[0] == "delete" and len(args) == 2:
+            json.dump(cmd_delete(args[1]), sys.stdout)
+        elif args[0] == "prefs" and len(args) == 2:
+            json.dump(cmd_prefs(args[1]), sys.stdout)
+        elif args[0] == "set-key" and len(args) == 2:
+            json.dump(cmd_set_key(args[1]), sys.stdout)
+        elif args[0] == "test" and len(args) == 2:
+            json.dump(cmd_test(args[1]), sys.stdout)
+        else:
+            print(__doc__, file=sys.stderr)
+            sys.exit(2)
+        sys.stdout.write("\n")
+    except Exception as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

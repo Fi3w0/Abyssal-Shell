@@ -1,0 +1,339 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="750" viewBox="0 0 1140 750">
+  <defs>
+    <linearGradient id="oceanGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16305a"/>
+      <stop offset="38%" stop-color="#0c1020"/>
+      <stop offset="100%" stop-color="#080b17"/>
+    </linearGradient>
+    <linearGradient id="panelOcean" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14294d" stop-opacity="0.96"/>
+      <stop offset="38%" stop-color="#0c1020" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#080b17" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="shaftGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a98bff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#a98bff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#a98bff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#04060f" flood-opacity="0.7"/>
+    </filter>
+    <style>
+      .mono  { font-family: "JetBrains Mono", "Noto Sans Mono", monospace; }
+      .sec   { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; fill: #a98bff; }
+      .cap   { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600; letter-spacing: 1.1px; fill: #7f8ab2; }
+      .body  { font-family: "JetBrains Mono", monospace; font-size: 12px; fill: #dde3f6; }
+      .sub   { font-family: "JetBrains Mono", monospace; font-size: 11px; fill: #9aa3c4; }
+      .dim   { font-family: "JetBrains Mono", monospace; font-size: 10px; fill: #69749a; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1140" height="750" fill="url(#oceanGrad)"/>
+  <rect x="460" y="-120" width="130" height="980" fill="url(#shaftGrad)" transform="rotate(14 525 370)"/>
+  <rect x="860" y="-120" width="110" height="980" fill="url(#shaftGrad)" transform="rotate(14 915 370)"/>
+
+  <!-- Header -->
+  <text x="36" y="34" class="sec" fill="#7fd6e6">ABYSSAL SHELL // LAYER 2 MOCK-UP (DROWNED ARCHIVE)</text>
+  <text x="36" y="57" class="mono" font-size="17" font-weight="700" fill="#dde3f6">CodexBar-Style Universal AI Usage Tracker</text>
+  <text x="36" y="76" class="sub">Merged or per-provider bar icons · Overview + provider tabs · Built-in local detectors + Custom Provider builder</text>
+
+  <!-- =================================================================== -->
+  <!-- LEFT: MAIN POPOVER (470px wide, Overview + Provider Tabs)           -->
+  <!-- =================================================================== -->
+  <g transform="translate(36, 98)" filter="url(#drop)">
+    <rect width="486" height="618" rx="10" fill="url(#panelOcean)" stroke="#dde3f6" stroke-opacity="0.11"/>
+    <path d="M0 12 V0 H12" fill="none" stroke="#a98bff" stroke-width="2"/>
+    <path d="M486 606 V618 H474" fill="none" stroke="#a98bff" stroke-width="2"/>
+
+    <!-- Top Header Bar -->
+    <rect x="1" y="1" width="484" height="46" rx="9" fill="#080b17" fill-opacity="0.58"/>
+    <line x1="0" y1="47" x2="486" y2="47" stroke="#dde3f6" stroke-opacity="0.09"/>
+
+    <!-- Centered Gauge Icon -->
+    <g stroke="#a98bff" stroke-width="1.8" fill="none" stroke-linecap="round" transform="translate(16, 13) scale(0.82)">
+      <path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.4"/>
+    </g>
+    <text x="44" y="29" class="sec" fill="#dde3f6" font-size="12.5">AI USAGE</text>
+    <rect x="128" y="14" width="68" height="19" rx="5" fill="#8be0b0" fill-opacity="0.14" stroke="#8be0b0" stroke-opacity="0.35"/>
+    <text x="162" y="27" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#8be0b0">5 ACTIVE</text>
+
+    <!-- Toolbar buttons: + Add, Refresh, Providers -->
+    <rect x="334" y="11" width="70" height="24" rx="6" fill="#a98bff" fill-opacity="0.16" stroke="#a98bff" stroke-opacity="0.4"/>
+    <text x="369" y="26.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#a98bff">+ Add</text>
+
+    <rect x="410" y="11" width="28" height="24" rx="6" fill="#080b17" fill-opacity="0.72" stroke="#dde3f6" stroke-opacity="0.11"/>
+    <g stroke="#9aa3c4" stroke-width="1.7" fill="none" stroke-linecap="round" transform="translate(416.5, 15.5) scale(0.62)">
+      <path d="M20 11a8 8 0 0 0-14.7-4.3L4 8M4 3v5h5M4 13a8 8 0 0 0 14.7 4.3L20 16M20 21v-5h-5"/>
+    </g>
+
+    <rect x="444" y="11" width="28" height="24" rx="6" fill="#080b17" fill-opacity="0.72" stroke="#dde3f6" stroke-opacity="0.11"/>
+    <g stroke="#9aa3c4" stroke-width="1.7" fill="none" stroke-linecap="round" transform="translate(450.5, 15.5) scale(0.62)">
+      <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"/>
+    </g>
+
+    <!-- Provider Switcher Tabs (Overview + enabled providers) -->
+    <g transform="translate(14, 58)">
+      <!-- Overview (active) -->
+      <rect x="0" y="0" width="84" height="26" rx="6" fill="#a98bff" fill-opacity="0.16" stroke="#a98bff" stroke-opacity="0.4"/>
+      <rect x="10" y="24" width="64" height="2" fill="#a98bff"/>
+      <text x="42" y="17" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#a98bff">Overview</text>
+
+      <!-- Claude -->
+      <rect x="90" y="0" width="74" height="26" rx="6" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+      <circle cx="101" cy="13" r="3" fill="#8be0b0"/>
+      <text x="133" y="17" text-anchor="middle" class="sub" font-size="10.5">Claude</text>
+
+      <!-- Codex -->
+      <rect x="170" y="0" width="68" height="26" rx="6" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+      <circle cx="181" cy="13" r="3" fill="#8be0b0"/>
+      <text x="209" y="17" text-anchor="middle" class="sub" font-size="10.5">Codex</text>
+
+      <!-- Gemini -->
+      <rect x="244" y="0" width="74" height="26" rx="6" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+      <circle cx="255" cy="13" r="3" fill="#f5c27a"/>
+      <text x="287" y="17" text-anchor="middle" class="sub" font-size="10.5">Gemini</text>
+
+      <!-- OpenRouter -->
+      <rect x="324" y="0" width="68" height="26" rx="6" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+      <circle cx="335" cy="13" r="3" fill="#8be0b0"/>
+      <text x="364" y="17" text-anchor="middle" class="sub" font-size="10.5">Router</text>
+
+      <!-- Ollama -->
+      <rect x="398" y="0" width="60" height="26" rx="6" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+      <circle cx="409" cy="13" r="3" fill="#7fd6e6"/>
+      <text x="434" y="17" text-anchor="middle" class="sub" font-size="10.5">Local</text>
+    </g>
+
+    <!-- Provider Cards Stack (Overview mode) -->
+    <g transform="translate(14, 96)">
+      <!-- Card 1: Claude Code -->
+      <rect width="458" height="118" rx="8" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+      <path d="M0 9 V0 H9" fill="none" stroke="#a98bff" stroke-width="1.6"/>
+      <path d="M458 109 V118 H449" fill="none" stroke="#a98bff" stroke-width="1.6"/>
+      <rect x="0" y="12" width="2.5" height="94" rx="1" fill="#a98bff"/>
+
+      <text x="14" y="23" class="body" font-weight="700">Claude Code <tspan class="dim" font-weight="400">· sonnet-4.6</tspan></text>
+      <circle cx="364" cy="19" r="3" fill="#8be0b0"/>
+      <text x="372" y="23" class="dim" fill="#8be0b0">Operational</text>
+
+      <!-- Window 1: 5 hours -->
+      <text x="14" y="46" class="sub" font-size="10.5">5-hour window</text>
+      <text x="390" y="46" text-anchor="end" class="dim">resets in 2h 14m</text>
+      <text x="444" y="46" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="#a98bff">42%</text>
+      <rect x="14" y="53" width="430" height="6" rx="3" fill="#dde3f6" fill-opacity="0.08"/>
+      <rect x="14" y="53" width="181" height="6" rx="3" fill="#a98bff"/>
+      <!-- Pace tick -->
+      <rect x="236" y="51" width="1.5" height="10" fill="#7fd6e6"/>
+
+      <!-- Window 2: Week -->
+      <text x="14" y="78" class="sub" font-size="10.5">Weekly window</text>
+      <text x="390" y="78" text-anchor="end" class="dim">resets in 3d 9h</text>
+      <text x="444" y="78" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="#f5c27a">76%</text>
+      <rect x="14" y="85" width="430" height="5" rx="2.5" fill="#dde3f6" fill-opacity="0.08"/>
+      <rect x="14" y="85" width="327" height="5" rx="2.5" fill="#f5c27a"/>
+
+      <text x="14" y="108" class="dim">source: claude-statusline · updated 3m ago</text>
+      <text x="444" y="108" text-anchor="end" class="dim" fill="#7fd6e6">pace: on track</text>
+
+      <!-- Card 2: OpenAI Codex -->
+      <g transform="translate(0, 128)">
+        <rect width="458" height="106" rx="8" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+        <rect x="0" y="10" width="2.5" height="86" rx="1" fill="#7fd6e6"/>
+        <text x="14" y="23" class="body" font-weight="700">Codex <tspan class="dim" font-weight="400">· ~/.codex/sessions</tspan></text>
+        <circle cx="364" cy="19" r="3" fill="#8be0b0"/>
+        <text x="372" y="23" class="dim" fill="#8be0b0">Operational</text>
+
+        <text x="14" y="46" class="sub" font-size="10.5">5-hour window</text>
+        <text x="390" y="46" text-anchor="end" class="dim">resets in 4h 05m</text>
+        <text x="444" y="46" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="#7fd6e6">18%</text>
+        <rect x="14" y="53" width="430" height="6" rx="3" fill="#dde3f6" fill-opacity="0.08"/>
+        <rect x="14" y="53" width="77" height="6" rx="3" fill="#7fd6e6"/>
+
+        <text x="14" y="78" class="sub" font-size="10.5">Weekly window</text>
+        <text x="390" y="78" text-anchor="end" class="dim">resets in 5d 2h</text>
+        <text x="444" y="78" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="#9aa3c4">31%</text>
+        <rect x="14" y="85" width="430" height="5" rx="2.5" fill="#dde3f6" fill-opacity="0.08"/>
+        <rect x="14" y="85" width="133" height="5" rx="2.5" fill="#9aa3c4"/>
+      </g>
+
+      <!-- Card 3: OpenRouter (Credits & Spend!) -->
+      <g transform="translate(0, 244)">
+        <rect width="458" height="86" rx="8" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+        <rect x="0" y="10" width="2.5" height="66" rx="1" fill="#8be0b0"/>
+        <text x="14" y="23" class="body" font-weight="700">OpenRouter <tspan class="dim" font-weight="400">· $OPENROUTER_API_KEY</tspan></text>
+        <text x="444" y="23" text-anchor="end" class="mono" font-size="12" font-weight="700" fill="#8be0b0">$14.80 left</text>
+
+        <text x="14" y="46" class="sub" font-size="10.5">Credit balance ($5.20 / $20.00 used)</text>
+        <text x="444" y="46" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#8be0b0">26%</text>
+        <rect x="14" y="53" width="430" height="6" rx="3" fill="#dde3f6" fill-opacity="0.08"/>
+        <rect x="14" y="53" width="112" height="6" rx="3" fill="#8be0b0"/>
+
+        <text x="14" y="75" class="dim">today $0.84 · month $5.20 · status: Operational</text>
+      </g>
+
+      <!-- Card 4: Ollama Local Models -->
+      <g transform="translate(0, 340)">
+        <rect width="458" height="74" rx="8" fill="#080b17" fill-opacity="0.68" stroke="#dde3f6" stroke-opacity="0.09"/>
+        <rect x="0" y="10" width="2.5" height="54" rx="1" fill="#7fd6e6"/>
+        <text x="14" y="23" class="body" font-weight="700">Ollama <tspan class="dim" font-weight="400">· 127.0.0.1:11434</tspan></text>
+        <rect x="368" y="10" width="76" height="18" rx="4" fill="#7fd6e6" fill-opacity="0.14" stroke="#7fd6e6" stroke-opacity="0.35"/>
+        <text x="406" y="22.5" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#7fd6e6">1 LOADED</text>
+
+        <text x="14" y="46" class="sub" font-size="10.5">qwen2.5-coder:14b · 8.4 GiB VRAM</text>
+        <text x="14" y="63" class="dim">6 local models installed · zero cloud quota</text>
+      </g>
+
+      <!-- Card 5: Custom Provider (e.g. DeepSeek / Kimi / Personal) -->
+      <g transform="translate(0, 424)">
+        <rect width="458" height="68" rx="8" fill="#080b17" fill-opacity="0.68" stroke="#f28fb0" stroke-opacity="0.32"/>
+        <rect x="0" y="10" width="2.5" height="48" rx="1" fill="#f28fb0"/>
+        <text x="14" y="23" class="body" font-weight="700">My Custom LLM <tspan class="dim" font-weight="400">· http_json / command</tspan></text>
+        <circle cx="352" cy="19" r="3" fill="#f5c27a"/>
+        <text x="360" y="23" class="dim" fill="#f5c27a">Degraded</text>
+        <text x="14" y="45" class="sub" font-size="10.5">Daily quota · 91% used · resets in 48m</text>
+        <rect x="14" y="53" width="430" height="5" rx="2.5" fill="#dde3f6" fill-opacity="0.08"/>
+        <rect x="14" y="53" width="391" height="5" rx="2.5" fill="#f28fb0"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- RIGHT TOP: BAR WIDGET MODES (MERGED vs INDIVIDUAL)                  -->
+  <!-- =================================================================== -->
+  <g transform="translate(550, 98)" filter="url(#drop)">
+    <rect width="554" height="196" rx="10" fill="url(#panelOcean)" stroke="#dde3f6" stroke-opacity="0.11"/>
+    <path d="M0 12 V0 H12" fill="none" stroke="#a98bff" stroke-width="2"/>
+    <path d="M554 184 V196 H542" fill="none" stroke="#a98bff" stroke-width="2"/>
+
+    <text x="16" y="24" class="sec">BAR WIDGET MODES (CODEXBAR-STYLE)</text>
+    <line x1="274" y1="20" x2="538" y2="20" stroke="#dde3f6" stroke-opacity="0.1"/>
+
+    <!-- Mode 1: Merged compact pill -->
+    <text x="16" y="50" class="cap">MODE 1 · MERGED (COMPACT PEAK GAUGE)</text>
+    <rect x="16" y="58" width="522" height="40" rx="8" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.09"/>
+    <g transform="translate(28, 64)">
+      <rect width="98" height="28" rx="6" fill="#a98bff" fill-opacity="0.15" stroke="#a98bff" stroke-opacity="0.38"/>
+      <g stroke="#a98bff" stroke-width="1.8" fill="none" transform="translate(9, 6) scale(0.68)">
+        <path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 13l4-4"/>
+      </g>
+      <text x="33" y="18" class="mono" font-size="11" font-weight="700" fill="#dde3f6">42%</text>
+      <!-- Mini progress bar inside merged pill -->
+      <rect x="64" y="11" width="24" height="5" rx="2.5" fill="#dde3f6" fill-opacity="0.12"/>
+      <rect x="64" y="11" width="11" height="5" rx="2.5" fill="#a98bff"/>
+    </g>
+    <text x="142" y="82" class="dim">Shows highest active provider · hover lists all 5</text>
+
+    <!-- Mode 2: Individual provider marks -->
+    <text x="16" y="120" class="cap">MODE 2 · INDIVIDUAL (PER-PROVIDER UNDERLINE METERS)</text>
+    <rect x="16" y="128" width="522" height="46" rx="8" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.09"/>
+    <g transform="translate(28, 136)">
+      <rect width="146" height="30" rx="6" fill="#dde3f6" fill-opacity="0.04" stroke="#dde3f6" stroke-opacity="0.09"/>
+      <!-- 4 tiny provider badges + dual bars -->
+      <g transform="translate(10, 4)">
+        <text x="10" y="12" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#a98bff">C</text>
+        <rect x="1" y="16" width="18" height="2.5" rx="1" fill="#dde3f6" fill-opacity="0.14"/>
+        <rect x="1" y="16" width="8" height="2.5" rx="1" fill="#a98bff"/>
+        <rect x="1" y="20" width="18" height="1.5" rx="0.5" fill="#f5c27a"/>
+      </g>
+      <g transform="translate(42, 4)">
+        <text x="10" y="12" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#7fd6e6">O</text>
+        <rect x="1" y="16" width="18" height="2.5" rx="1" fill="#dde3f6" fill-opacity="0.14"/>
+        <rect x="1" y="16" width="4" height="2.5" rx="1" fill="#7fd6e6"/>
+        <rect x="1" y="20" width="18" height="1.5" rx="0.5" fill="#9aa3c4" fill-opacity="0.5"/>
+      </g>
+      <g transform="translate(74, 4)">
+        <text x="10" y="12" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#8be0b0">R</text>
+        <rect x="1" y="16" width="18" height="2.5" rx="1" fill="#dde3f6" fill-opacity="0.14"/>
+        <rect x="1" y="16" width="5" height="2.5" rx="1" fill="#8be0b0"/>
+      </g>
+      <g transform="translate(106, 4)">
+        <text x="10" y="12" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#f28fb0">M</text>
+        <circle cx="19" cy="3" r="2.5" fill="#f5c27a"/>
+        <rect x="1" y="16" width="18" height="2.5" rx="1" fill="#dde3f6" fill-opacity="0.14"/>
+        <rect x="1" y="16" width="16" height="2.5" rx="1" fill="#f28fb0"/>
+      </g>
+    </g>
+    <text x="188" y="155" class="dim">Shows each pinned provider with 5h + weekly bars</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- RIGHT BOTTOM: ADD / CUSTOM PROVIDER BUILDER DRAWER                  -->
+  <!-- =================================================================== -->
+  <g transform="translate(550, 314)" filter="url(#drop)">
+    <rect width="554" height="402" rx="10" fill="url(#panelOcean)" stroke="#dde3f6" stroke-opacity="0.11"/>
+    <path d="M0 12 V0 H12" fill="none" stroke="#7fd6e6" stroke-width="2"/>
+    <path d="M554 390 V402 H542" fill="none" stroke="#7fd6e6" stroke-width="2"/>
+
+    <text x="16" y="24" class="sec" fill="#7fd6e6">ADD / MANAGE ANY AI PROVIDER (ZERO HARDCODING)</text>
+    <line x1="364" y1="20" x2="538" y2="20" stroke="#dde3f6" stroke-opacity="0.1"/>
+
+    <!-- Built-in Catalog Chips -->
+    <text x="16" y="48" class="cap">BUILT-IN DETECTORS &amp; TEMPLATES</text>
+    <g transform="translate(16, 56)">
+      <rect x="0" y="0" width="98" height="25" rx="6" fill="#a98bff" fill-opacity="0.16" stroke="#a98bff" stroke-opacity="0.4"/>
+      <text x="49" y="16.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a98bff">✓ Claude</text>
+      <rect x="104" y="0" width="90" height="25" rx="6" fill="#a98bff" fill-opacity="0.16" stroke="#a98bff" stroke-opacity="0.4"/>
+      <text x="149" y="16.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a98bff">✓ Codex</text>
+      <rect x="200" y="0" width="94" height="25" rx="6" fill="#a98bff" fill-opacity="0.16" stroke="#a98bff" stroke-opacity="0.4"/>
+      <text x="247" y="16.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a98bff">✓ Gemini</text>
+      <rect x="300" y="0" width="110" height="25" rx="6" fill="#a98bff" fill-opacity="0.16" stroke="#a98bff" stroke-opacity="0.4"/>
+      <text x="355" y="16.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a98bff">✓ OpenRouter</text>
+      <rect x="416" y="0" width="106" height="25" rx="6" fill="#a98bff" fill-opacity="0.16" stroke="#a98bff" stroke-opacity="0.4"/>
+      <text x="469" y="16.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a98bff">✓ Ollama</text>
+
+      <rect x="0" y="32" width="102" height="25" rx="6" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <text x="51" y="48.5" text-anchor="middle" class="sub" font-size="10">+ Copilot</text>
+      <rect x="108" y="32" width="94" height="25" rx="6" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <text x="155" y="48.5" text-anchor="middle" class="sub" font-size="10">+ Cursor</text>
+      <rect x="208" y="32" width="104" height="25" rx="6" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <text x="260" y="48.5" text-anchor="middle" class="sub" font-size="10">+ DeepSeek</text>
+      <rect x="318" y="32" width="84" height="25" rx="6" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <text x="360" y="48.5" text-anchor="middle" class="sub" font-size="10">+ Kimi</text>
+      <rect x="408" y="32" width="114" height="25" rx="6" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+      <text x="465" y="48.5" text-anchor="middle" class="sub" font-size="10">+ Mistral</text>
+    </g>
+
+    <!-- Custom Provider Form -->
+    <text x="16" y="138" class="cap">CUSTOM PROVIDER BUILDER (~/.config/abyssal/ai-providers.json)</text>
+    <g transform="translate(16, 148)">
+      <!-- Name + Icon row -->
+      <rect x="0" y="0" width="256" height="30" rx="6" fill="#080b17" fill-opacity="0.75" stroke="#dde3f6" stroke-opacity="0.11"/>
+      <text x="10" y="19" class="body" font-size="11">Name: DeepSeek / LiteLLM Proxy</text>
+      <rect x="264" y="0" width="258" height="30" rx="6" fill="#080b17" fill-opacity="0.75" stroke="#7fd6e6" stroke-opacity="0.35"/>
+      <text x="274" y="19" class="mono" font-size="11" fill="#7fd6e6">Source: HTTP JSON ▾</text>
+
+      <!-- Source Kind Pills -->
+      <g transform="translate(0, 38)">
+        <rect x="0" y="0" width="124" height="24" rx="5" fill="#7fd6e6" fill-opacity="0.16" stroke="#7fd6e6" stroke-opacity="0.4"/>
+        <text x="62" y="15.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#7fd6e6">http_json</text>
+        <rect x="132" y="0" width="124" height="24" rx="5" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+        <text x="194" y="15.5" text-anchor="middle" class="sub" font-size="10">command</text>
+        <rect x="264" y="0" width="124" height="24" rx="5" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+        <text x="326" y="15.5" text-anchor="middle" class="sub" font-size="10">json_file</text>
+        <rect x="396" y="0" width="126" height="24" rx="5" fill="#080b17" fill-opacity="0.7" stroke="#dde3f6" stroke-opacity="0.1"/>
+        <text x="459" y="15.5" text-anchor="middle" class="sub" font-size="10">status_only</text>
+      </g>
+
+      <!-- Endpoint / Env token / Status URL -->
+      <rect x="0" y="72" width="522" height="28" rx="6" fill="#080b17" fill-opacity="0.75" stroke="#dde3f6" stroke-opacity="0.11"/>
+      <text x="10" y="90" class="dim">URL / Command: <tspan class="sub">https://api.deepseek.com/user/balance</tspan></text>
+
+      <rect x="0" y="108" width="256" height="28" rx="6" fill="#080b17" fill-opacity="0.75" stroke="#dde3f6" stroke-opacity="0.11"/>
+      <text x="10" y="126" class="dim">Auth env var: <tspan class="mono" fill="#8be0b0">DEEPSEEK_API_KEY</tspan></text>
+
+      <rect x="264" y="108" width="258" height="28" rx="6" fill="#080b17" fill-opacity="0.75" stroke="#dde3f6" stroke-opacity="0.11"/>
+      <text x="274" y="126" class="dim">Value path: <tspan class="sub">balance_infos.0.total_balance</tspan></text>
+
+      <rect x="0" y="144" width="522" height="28" rx="6" fill="#080b17" fill-opacity="0.75" stroke="#dde3f6" stroke-opacity="0.11"/>
+      <text x="10" y="162" class="dim">Statuspage JSON: <tspan class="sub">https://status.deepseek.com/api/v2/status.json</tspan></text>
+
+      <!-- Save & Test footer -->
+      <rect x="0" y="188" width="120" height="30" rx="7" fill="#080b17" fill-opacity="0.8" stroke="#dde3f6" stroke-opacity="0.14"/>
+      <text x="60" y="207" text-anchor="middle" class="sub" font-size="11">Test probe</text>
+
+      <rect x="382" y="188" width="140" height="30" rx="7" fill="#a98bff"/>
+      <text x="452" y="207" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#080b17">Save provider</text>
+    </g>
+  </g>
+</svg>

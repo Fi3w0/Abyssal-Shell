@@ -1,0 +1,292 @@
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+
+loader = importlib.machinery.SourceFileLoader("ai_usage_backend", str(Path(__file__).resolve().parents[1] / "scripts/ai-usage"))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+ai_usage = importlib.util.module_from_spec(spec)
+loader.exec_module(ai_usage)
+
+
+class AiUsageBackendTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.dir = Path(directory.name)
+        for attr, val in (("CONFIG", str(self.dir / "ai-providers.json")),
+                          ("STATE", str(self.dir / "state")),
+                          ("STATUS_CACHE", str(self.dir / "state" / "ai-status.json"))):
+            p = patch.object(ai_usage, attr, val)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_extract_path_handles_dicts_and_lists(self):
+        data = {"balance_infos": [{"currency": "USD", "total_balance": "14.80"}], "usage": {"pct": 42.5}}
+        self.assertEqual(ai_usage.extract_path(data, "balance_infos.0.total_balance"), "14.80")
+        self.assertEqual(ai_usage.extract_path(data, "usage.pct"), 42.5)
+        self.assertIsNone(ai_usage.extract_path(data, "balance_infos.9.total_balance"))
+
+    def test_window_pace_and_expired_reset(self):
+        now = 1_800_000_000.0
+        with patch.object(ai_usage, "NOW", now):
+            # Halfway through a 300-minute (5h) window -> pace ~50%
+            w = ai_usage.window("5 hours", 42.0, now + 9000, 300)
+            self.assertEqual(w["used"], 42.0)
+            self.assertAlmostEqual(w["pace"], 50.0, places=1)
+            expired = ai_usage.window("5 hours", 88.0, now - 60, 300)
+            self.assertEqual(expired["used"], 0.0)
+            self.assertIsNone(expired["resets_at"])
+
+    def test_save_toggle_and_delete_custom_provider(self):
+        saved = ai_usage.cmd_save(json.dumps({
+            "name": "My LiteLLM",
+            "kind": "http_json",
+            "url": "https://litellm.example.com/key/info",
+            "authEnv": "LITELLM_KEY",
+            "usedPath": "info.spend",
+            "limitPath": "info.max_budget",
+            "unit": "$",
+        }))
+        pid = saved["provider"]["id"]
+        self.assertEqual(pid, "my-litellm")
+        ai_usage.cmd_toggle("ollama", "true")
+        cfg = ai_usage.load_config()
+        self.assertTrue(cfg["enabled"]["ollama"])
+        self.assertTrue(any(c["id"] == pid for c in cfg["custom"]))
+        ai_usage.cmd_delete(pid)
+        self.assertFalse(any(c["id"] == pid for c in ai_usage.load_config()["custom"]))
+
+    def test_validation_rejects_bad_urls_and_env_names(self):
+        for bad in (
+            {"name": "", "kind": "status_only"},
+            {"name": "Bad", "kind": "http_json", "url": "file:///etc/passwd"},
+            {"name": "Bad", "kind": "http_json", "url": "https://a.test", "authEnv": "BAD ENV"},
+            {"name": "Bad", "kind": "command", "command": ""},
+            {"name": "Bad", "kind": "json_file", "filePath": ""},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                ai_usage.validate_provider_spec(bad)
+
+    def test_probe_json_file_and_command_providers(self):
+        data_file = self.dir / "custom.json"
+        data_file.write_text(json.dumps({"quota": {"used": 30, "limit": 50}, "model": "custom-70b"}))
+        spec = ai_usage.validate_provider_spec({
+            "name": "File Quota", "kind": "json_file", "filePath": str(data_file),
+            "usedPath": "quota.used", "limitPath": "quota.limit", "modelPath": "model", "unit": "$"
+        })
+        res = ai_usage.probe_provider(spec, {})
+        self.assertTrue(res["available"])
+        self.assertEqual(res["primaryUsed"], 60.0)
+        self.assertEqual(res["credits"]["remaining"], 20.0)
+        self.assertEqual(res["model"], "custom-70b")
+
+        cmd_spec = ai_usage.validate_provider_spec({
+            "name": "Script Quota", "kind": "command",
+            "command": f'{sys.executable} -c \'import json; print(json.dumps({{"windows":[{{"name":"Daily","used":73}}],"model":"kimi-k2"}}))\''
+        })
+        cmd_res = ai_usage.probe_provider(cmd_spec, {})
+        self.assertTrue(cmd_res["available"])
+        self.assertEqual(cmd_res["primaryUsed"], 73.0)
+        self.assertEqual(cmd_res["model"], "kimi-k2")
+
+    def test_http_json_reports_missing_env_var_cleanly(self):
+        spec = ai_usage.validate_provider_spec({
+            "name": "Private API", "kind": "http_json",
+            "url": "https://api.example.com/usage", "authEnv": "NONEXISTENT_TEST_TOKEN_999"
+        })
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NONEXISTENT_TEST_TOKEN_999", None)
+            res = ai_usage.probe_provider(spec, {})
+        self.assertFalse(res["available"])
+        self.assertIn("NONEXISTENT_TEST_TOKEN_999", res["error"])
+
+    def test_opencode_sqlite_cost_tokens_and_prefs(self):
+        import sqlite3
+        db = self.dir / "opencode.db"
+        con = sqlite3.connect(str(db))
+        con.execute(
+            "CREATE TABLE session (id TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER, "
+            "tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER, model TEXT, time_updated INTEGER)"
+        )
+        now_ms = int(ai_usage.NOW * 1000)
+        con.execute(
+            "INSERT INTO session VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ("s1", 1.25, 100000, 25000, 5000, 500000, 0, json.dumps({"id": "deepseek-flash", "providerID": "deepseek"}), now_ms - 60000),
+        )
+        con.commit()
+        con.close()
+        with patch.object(ai_usage, "OPENCODE_DB", str(db)):
+            res = ai_usage.probe_opencode("7d")
+        self.assertIsNotNone(res)
+        self.assertEqual(res["estCostUsd"], 1.25)
+        self.assertEqual(res["tokens"]["total"], 630000)
+        self.assertEqual(res["model"], "deepseek/deepseek-flash")
+        self.assertEqual(len(res["daily"]), 7)
+
+        prefs_res = ai_usage.cmd_prefs(json.dumps({"costWindow": "30d", "currency": "€", "showSparkline": False, "refreshMinutes": 5}))
+        self.assertEqual(prefs_res["prefs"]["costWindow"], "30d")
+        self.assertEqual(prefs_res["prefs"]["currency"], "€")
+        self.assertFalse(prefs_res["prefs"]["showSparkline"])
+        with self.assertRaises(ValueError):
+            ai_usage.cmd_prefs(json.dumps({"costWindow": "forever"}))
+
+    def test_estimate_cost_and_openai_compat_validation(self):
+        cost = ai_usage.estimate_cost("claude-sonnet-4", inp=1_000_000, out=1_000_000)
+        self.assertAlmostEqual(cost, 18.0, places=2)
+        spec = ai_usage.validate_provider_spec({
+            "name": "Local vLLM", "kind": "openai_compat", "url": "http://127.0.0.1:8000/v1"
+        })
+        self.assertEqual(spec["kind"], "openai_compat")
+
+    def test_claude_24h_never_falls_back_to_lifetime_stats_and_deduplicates_chunks(self):
+        claude_dir = self.dir / "claude"
+        proj = claude_dir / "projects" / "demo"
+        proj.mkdir(parents=True)
+        # Huge lifetime stats-cache.json that MUST NOT pollute 24h mode.
+        (claude_dir / "stats-cache.json").write_text(json.dumps({
+            "modelUsage": {"claude-opus-5": {"inputTokens": 999999999, "outputTokens": 99999999}}
+        }))
+        with patch.object(ai_usage, "CLAUDE_DIR", str(claude_dir)):
+            tok, cost, _, _ = ai_usage.scan_claude_tokens("today")
+        self.assertEqual(tok["total"], 0)
+        self.assertEqual(cost, 0.0)
+
+        # Streaming duplicate chunks for the same message.id should only count once.
+        now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ai_usage.NOW - 60))
+        lines = [
+            json.dumps({"timestamp": now_iso, "message": {"id": "msg_1", "model": "claude-sonnet-4", "usage": {"input_tokens": 1000, "output_tokens": 100}}}),
+            json.dumps({"timestamp": now_iso, "message": {"id": "msg_1", "model": "claude-sonnet-4", "usage": {"input_tokens": 1000, "output_tokens": 500}}}),
+        ]
+        (proj / "sess.jsonl").write_text("\n".join(lines) + "\n")
+        with patch.object(ai_usage, "CLAUDE_DIR", str(claude_dir)):
+            tok2, cost2, _, roll2 = ai_usage.scan_claude_tokens("today")
+        self.assertEqual(tok2["input"], 1000)
+        self.assertEqual(tok2["output"], 500)
+        self.assertEqual(roll2["fiveHourTokens"], 1500)
+        self.assertLess(cost2, 0.05)
+
+    def test_antigravity_cli_transcript_parsing_and_secret_key_storage(self):
+        gem_dir = self.dir / "gemini"
+        tpath = gem_dir / "antigravity-cli" / "brain" / "conv1" / ".system_generated" / "logs" / "transcript.jsonl"
+        tpath.parent.mkdir(parents=True)
+        now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ai_usage.NOW - 120))
+        tpath.write_text(json.dumps({
+            "type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high", "created_at": now_iso,
+            "input_tokens": 20000, "output_tokens": 1000, "cache_read_tokens": 5000,
+        }) + "\n")
+        with patch.object(ai_usage, "GEMINI", str(gem_dir)):
+            res = ai_usage.probe_gemini("today")
+        self.assertIsNotNone(res)
+        self.assertEqual(res["model"], "gemini-4-neon-high")
+        self.assertEqual(res["tokens"]["total"], 21000)
+        self.assertEqual(res["rolling"]["fiveHourTokens"], 21000)
+        self.assertEqual(res["sourceLabel"], "antigravity-cli")
+
+        sec_dir = self.dir / "secrets"
+        with patch.object(ai_usage, "SECRETS_DIR", str(sec_dir)):
+            saved = ai_usage.cmd_set_key("deepseek", "sk-test-12345")
+            self.assertTrue(saved["hasKey"])
+            key, src = ai_usage.resolve_api_key("deepseek", "NONEXISTENT_DS_ENV")
+            self.assertEqual(key, "sk-test-12345")
+            self.assertEqual(src, "saved key")
+            cleared = ai_usage.cmd_set_key("deepseek", "")
+            self.assertFalse(cleared["hasKey"])
+
+    def test_codex_wham_oauth_and_cache_plus_session_fallback(self):
+        codex_home = self.dir / "codex_home"
+        sessions = codex_home / "sessions" / "2026" / "11" / "30"
+        sessions.mkdir(parents=True)
+        (codex_home / "auth.json").write_text(json.dumps({
+            "tokens": {"access_token": "tok_secret_xyz", "account_id": "acct_123"}
+        }))
+        now = 1_800_000_000.0
+        wham_payload = {
+            "plan_type": "plus",
+            "rate_limit": {
+                "primary_window": {"used_percent": 24, "limit_window_seconds": 18000, "reset_at": int(now + 12000)},
+                "secondary_window": {"used_percent": 41, "limit_window_seconds": 604800, "reset_at": int(now + 400000)},
+            },
+        }
+        calls = []
+
+        class FakeResp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n=-1): return json.dumps(wham_payload).encode()
+
+        def fake_urlopen(req, timeout=5):
+            calls.append((req.full_url, req.get_header("Chatgpt-account-id")))
+            return FakeResp()
+
+        cache = {}
+        with patch.object(ai_usage, "NOW", now), \
+             patch.object(ai_usage, "CODEX", str(codex_home / "sessions")), \
+             patch.object(ai_usage.urllib.request, "urlopen", side_effect=fake_urlopen):
+            res1 = ai_usage.probe_codex("7d", cache)
+            res2 = ai_usage.probe_codex("7d", cache)
+            ai_usage.save_oauth_cache(cache)
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], "acct_123")
+        self.assertEqual(res1["model"], "ChatGPT Plus")
+        self.assertEqual([(w["name"], w["used"]) for w in res1["windows"]], [("5 hours", 24.0), ("Week", 41.0)])
+        self.assertEqual(res2["windows"][1]["used"], 41.0)
+        # Ensure zero tokens leaked into the saved cache file.
+        saved_raw = (self.dir / "state" / "ai-oauth-cache.json").read_text()
+        self.assertNotIn("tok_secret_xyz", saved_raw)
+        self.assertNotIn("acct_123", saved_raw)
+
+        # Fallback when offline: skip premium null-window record and read codex bucket.
+        sess_file = sessions / "rollout.jsonl"
+        sess_file.write_text("\n".join([
+            json.dumps({"timestamp": "2026-11-30T10:00:00Z", "payload": {"rate_limits": {
+                "limit_id": "codex",
+                "primary": {"used_percent": 55.0, "window_minutes": 300, "resets_at": int(now + 9000)},
+                "secondary": {"used_percent": 62.0, "window_minutes": 10080, "resets_at": int(now + 300000)},
+            }}}),
+            json.dumps({"timestamp": "2026-11-30T10:01:00Z", "payload": {"rate_limits": {
+                "limit_id": "premium", "primary": None, "secondary": None
+            }}}),
+        ]) + "\n")
+        with patch.object(ai_usage, "NOW", now), \
+             patch.object(ai_usage, "CODEX", str(codex_home / "sessions")), \
+             patch.object(ai_usage.urllib.request, "urlopen", side_effect=OSError("offline")):
+            fb = ai_usage.probe_codex("7d", {})
+        self.assertEqual([(w["name"], w["used"]) for w in fb["windows"]], [("5 hours", 55.0), ("Week", 62.0)])
+
+    def test_claude_oauth_live_usage_and_cache(self):
+        claude_dir = self.dir / "claude_oauth"
+        claude_dir.mkdir(parents=True)
+        now = 1_800_000_000.0
+        (claude_dir / ".credentials.json").write_text(json.dumps({
+            "claudeAiOauth": {"accessToken": "sk-ant-oat-secret", "expiresAt": int((now + 3600) * 1000)}
+        }))
+        iso_5h = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + 7200))
+        iso_7d = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + 500000))
+        payload = {"five_hour": {"utilization": 33.0, "resets_at": iso_5h}, "seven_day": {"utilization": 12.0, "resets_at": iso_7d}}
+
+        class FakeResp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n=-1): return json.dumps(payload).encode()
+
+        cache = {}
+        with patch.object(ai_usage, "NOW", now), \
+             patch.object(ai_usage, "CLAUDE_DIR", str(claude_dir)), \
+             patch.object(ai_usage.urllib.request, "urlopen", return_value=FakeResp()):
+            res = ai_usage.probe_claude("7d", cache)
+        self.assertIsNotNone(res)
+        self.assertEqual([(w["name"], w["used"]) for w in res["windows"]], [("5 hours", 33.0), ("Week", 12.0)])
+        self.assertIn("oauth/usage", res["sourceLabel"])
+
+
+if __name__ == "__main__":
+    unittest.main()
