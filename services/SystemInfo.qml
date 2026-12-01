@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
-import Quickshell.Services.UPower
 
 // Machine-wide stats, polled once for every bar on every monitor.
 Singleton {
@@ -28,11 +27,12 @@ Singleton {
     property bool   recording: false
     property bool   hasBacklight: false
 
-    // Laptop-only widgets hide themselves when this is false.
-    readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
-    readonly property int  batteryPct: Math.round(UPower.displayDevice.percentage * 100)
-    readonly property bool charging:   UPower.displayDevice.state === UPowerDeviceState.Charging
-                                    || UPower.displayDevice.state === UPowerDeviceState.FullyCharged
+    // Laptop-only widgets hide themselves when this is false. Read straight
+    // from sysfs (not UPower): upowerd isn't installed on every system this
+    // runs on, and sysfs needs nothing running to answer.
+    property bool hasBattery: false
+    property int  batteryPct: 0
+    property bool charging: false
 
     property var _prevCpu: []
 
@@ -165,6 +165,21 @@ fi
         stdout: StdioCollector { onStreamFinished: root.hasBacklight = text.trim() !== "" }
     }
 
+    Process {
+        id: batteryProc
+        command: ["sh", "-c", 'b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1); [ -n "$b" ] && echo "$(cat "$b/capacity" 2>/dev/null) $(cat "$b/status" 2>/dev/null)"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim()
+                root.hasBattery = t !== ""
+                if (!root.hasBattery) return
+                const [pct, status] = t.split(" ")
+                root.batteryPct = parseInt(pct) || 0
+                root.charging = status === "Charging" || status === "Full"
+            }
+        }
+    }
+
     function refreshFast() {
         if (!statsProc.running) statsProc.running = true
     }
@@ -180,7 +195,7 @@ fi
     Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refreshFast() }
     Timer {
         interval: 10000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: { netProc.running = true; recProc.running = true; radioProc.running = true; idleProc.running = true }
+        onTriggered: { netProc.running = true; recProc.running = true; radioProc.running = true; idleProc.running = true; batteryProc.running = true }
     }
 
     // QML timers pause during suspend; a big wall-clock jump means we just
