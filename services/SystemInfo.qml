@@ -16,8 +16,17 @@ Singleton {
     property int    ramTotalMb: 1
     property int    _ramTotalKb: 0
     property real   cpuTemp: 0
-    property string netType: ""        // "wifi" | "ethernet" | ""
-    property string netName: ""
+    // First connected wired or Wi-Fi device, from NetworkManager through
+    // Quickshell.Networking (event driven, no nmcli polling). Without
+    // NetworkManager there are no devices and this reads as offline.
+    readonly property var _netDevice: {
+        const devs = Networking.devices.values
+        return devs.find(d => d.type === DeviceType.Wired && d.connected)
+            ?? devs.find(d => d.type === DeviceType.Wifi && d.connected) ?? null
+    }
+    readonly property string netType: !_netDevice ? "" : _netDevice.type === DeviceType.Wifi ? "wifi" : "ethernet"
+    readonly property string netName: !_netDevice ? ""
+        : _netDevice.type === DeviceType.Wifi ? (wifiNetwork?.name ?? "") : (_netDevice.network?.name ?? "")
     // Signal of the connected Wi-Fi network, from NetworkManager (the
     // kernel's /proc/net/wireless is missing with newer drivers like mt7925).
     readonly property var wifiNetwork: {
@@ -39,7 +48,11 @@ Singleton {
 
     // One short-lived shell per tick for everything the bar polls: /proc is
     // read with shell builtins (no awk/cat forks), and the same process walks
-    // hwmon for the CPU temperature. Keeps the 5 s cadence at one spawn.
+    // hwmon for the CPU temperature. Every other tick ($1 = 1) it also reads
+    // the battery and scans /proc/*/comm for idle daemons and recorders
+    // (comm is cut to 15 characters, hence the truncated names). Keeps the
+    // whole service at one spawn per 5 s.
+    property bool _slowTick: true
     Process {
         id: statsProc
         command: ["sh", "-c", `read -r cpu < /proc/stat; echo "cpu:$cpu"
@@ -67,7 +80,26 @@ if [ -z "$t" ]; then
         esac
     done
 fi
-[ -n "$t" ] && echo "temp:$t"`]
+[ -n "$t" ] && echo "temp:$t"
+[ "$1" = 1 ] || exit 0
+bat=""
+for b in /sys/class/power_supply/BAT*; do
+    [ -d "$b" ] || continue
+    cap=""; st=""
+    read -r cap < "$b/capacity" 2>/dev/null
+    read -r st < "$b/status" 2>/dev/null
+    bat="$cap $st"; break
+done
+echo "bat:$bat"
+idle=0; rec=0
+for c in /proc/[0-9]*/comm; do
+    read -r n < "$c" 2>/dev/null || continue
+    case "$n" in
+        swayidle|hypridle|xidlehook|wayidle|sway-audio-idle|stasis) idle=1 ;;
+        obs|wf-recorder|gpu-screen-reco|kooha|simplescreenrec) rec=1 ;;
+    esac
+done
+echo "idle:$idle"; echo "rec:$rec"`, "sh", root._slowTick ? "1" : "0"]
         stdout: SplitParser { onRead: line => root.readStats(line) }
     }
 
@@ -97,42 +129,24 @@ fi
         } else if (line.startsWith("temp:")) {
             const v = parseFloat(line.slice(5))
             if (v > 0) root.cpuTemp = v
+        } else if (line.startsWith("bat:")) {
+            const t = line.slice(4).trim()
+            root.hasBattery = t !== ""
+            if (!root.hasBattery) return
+            const [pct, status] = t.split(" ")
+            root.batteryPct = parseInt(pct) || 0
+            root.charging = status === "Charging" || status === "Full"
+        } else if (line.startsWith("idle:")) {
+            root.idleDaemon = line === "idle:1"
+        } else if (line.startsWith("rec:")) {
+            root.recording = line === "rec:1"
         }
     }
 
-    // First connected wifi/ethernet device and its connection name.
-    Process {
-        id: netProc
-        command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let type = "", name = ""
-                for (const line of text.split("\n")) {
-                    const p = line.split(":")
-                    if (p.length < 3 || p[1] !== "connected") continue
-                    if (p[0] === "wifi" || p[0] === "ethernet") { type = p[0]; name = p.slice(2).join(":"); break }
-                }
-                root.netType = type
-                root.netName = name
-            }
-        }
-    }
-
-    // Wi-Fi radio switch (nmcli), for the quick settings toggle.
-    property bool wifiEnabled: true
-    Process {
-        id: radioProc
-        command: ["nmcli", "radio", "wifi"]
-        stdout: StdioCollector { onStreamFinished: root.wifiEnabled = text.trim() === "enabled" }
-    }
-    Process {
-        id: radioSet
-        onExited: { radioProc.running = true; netProc.running = true }
-    }
+    // Wi-Fi radio switch, for the quick settings toggle.
+    readonly property bool wifiEnabled: Networking.wifiEnabled
     function setWifi(on) {
-        wifiEnabled = on
-        radioSet.command = ["nmcli", "radio", "wifi", on ? "on" : "off"]
-        radioSet.running = true
+        Networking.wifiEnabled = on
     }
 
     property real uptimeSec: 0
@@ -146,39 +160,13 @@ fi
     }
 
     // Something that acts on idle (blanks, locks or suspends after a
-    // while). Without one, Caffeine has nothing to hold off.
+    // while). Without one, Caffeine has nothing to hold off. Set by statsProc.
     property bool idleDaemon: false
-    Process {
-        id: idleProc
-        command: ["sh", "-c", "pgrep -x 'swayidle|hypridle|xidlehook|wayidle|sway-audio-idle-inhibit|stasis' >/dev/null && echo 1 || echo 0"]
-        stdout: SplitParser { onRead: data => root.idleDaemon = data.trim() === "1" }
-    }
-
-    Process {
-        id: recProc
-        command: ["sh", "-c", "pgrep -x 'obs|wf-recorder|gpu-screen-recorder|kooha|simplescreenrecorder' >/dev/null && echo 1 || echo 0"]
-        stdout: SplitParser { onRead: data => root.recording = data.trim() === "1" }
-    }
 
     Process {
         id: backlightProc
         command: ["sh", "-c", "ls /sys/class/backlight 2>/dev/null | head -n1"]
         stdout: StdioCollector { onStreamFinished: root.hasBacklight = text.trim() !== "" }
-    }
-
-    Process {
-        id: batteryProc
-        command: ["sh", "-c", 'b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1); [ -n "$b" ] && echo "$(cat "$b/capacity" 2>/dev/null) $(cat "$b/status" 2>/dev/null)"']
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const t = text.trim()
-                root.hasBattery = t !== ""
-                if (!root.hasBattery) return
-                const [pct, status] = t.split(" ")
-                root.batteryPct = parseInt(pct) || 0
-                root.charging = status === "Charging" || status === "Full"
-            }
-        }
     }
 
     // Busiest processes for the system popup. Polled only while something
@@ -213,22 +201,23 @@ for p in /proc/[0-9]*; do read -r l < "$p/stat" 2>/dev/null && echo "$l"; done`]
         Quickshell.execDetached(Stat.monitorCommand(Quickshell.shellPath("scripts/terminal"), command, inTerminal))
     }
 
-    function refreshFast() {
-        if (!statsProc.running) statsProc.running = true
+    function refreshFast(slow) {
+        if (statsProc.running) return
+        root._slowTick = slow === true
+        statsProc.running = true
     }
 
     function refresh() {
-        refreshFast()
-        netProc.running = true
-        recProc.running = true
+        refreshFast(true)
     }
 
     // 5 s, not 3: each tick starts one short-lived shell (CPU, memory and the
-    // hwmon temperature walk). 3 s was a flat 1 spawn/s forever.
-    Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refreshFast() }
+    // hwmon temperature walk). 3 s was a flat 1 spawn/s forever. Battery,
+    // idle daemons and recorders ride along every second tick (10 s).
     Timer {
-        interval: 10000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: { netProc.running = true; recProc.running = true; radioProc.running = true; idleProc.running = true; batteryProc.running = true }
+        property int tick: 0
+        interval: 5000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: root.refreshFast(tick++ % 2 === 0)
     }
 
     // QML timers pause during suspend; a big wall-clock jump means we just
