@@ -33,10 +33,10 @@ with tempfile.TemporaryDirectory(prefix="abyssal-ui-test-") as directory:
     root = Path(directory)
     for folder in ("panels", "components", "widgets", "tests"):
         (root / folder).mkdir()
-    sources = ["panels/ClipboardPanel.qml", "panels/UpdatesPanel.qml", "panels/AiUsagePanel.qml", "panels/AiUsageSettingsPage.qml", "widgets/Updates.qml", "widgets/AiUsage.qml", "widgets/Network.qml", "components/WindowCards.qml"]
+    sources = ["panels/ClipboardPanel.qml", "panels/UpdatesPanel.qml", "panels/AiUsagePanel.qml", "panels/AiUsageSettingsPage.qml", "panels/SystemPanel.qml", "widgets/Updates.qml", "widgets/AiUsage.qml", "widgets/System.qml", "widgets/Network.qml", "components/WindowCards.qml"]
     sources += ["components/" + name for name in
                 ("Icon.qml", "Icons.js", "NotificationTargets.js", "TextButton.qml", "BarButton.qml", "StatChip.qml", "Switch.qml",
-                 "ArchiveFrame.qml", "ArchiveActionButton.qml", "ArchiveColorPicker.qml", "UpdateTableRow.qml", "AiFormat.js", "AiLimitBar.qml", "AiProviderTab.qml",
+                 "ArchiveFrame.qml", "SystemStat.js", "SystemStatsEditor.qml", "OptionPicker.qml", "PageHeader.qml", "SectionLabel.qml", "ArchiveActionButton.qml", "ArchiveColorPicker.qml", "UpdateTableRow.qml", "AiFormat.js", "AiLimitBar.qml", "AiProviderTab.qml",
                  "AiOverviewRow.qml", "AiProviderDetail.qml", "AiProviderOverrides.qml", "AiPricingEditor.qml")]
     for source in sources:
         shutil.copy2(repo / source, root / source)
@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory(prefix="abyssal-ui-test-") as directory:
     shutil.copy2(repo / "tests/ui/tst_Updates.qml", root / "tests/tst_Updates.qml")
     shutil.copy2(repo / "tests/ui/tst_AiUsage.qml", root / "tests/tst_AiUsage.qml")
     shutil.copy2(repo / "tests/ui/tst_WindowCards.qml", root / "tests/tst_WindowCards.qml")
+    shutil.copy2(repo / "tests/ui/tst_System.qml", root / "tests/tst_System.qml")
     shutil.copy2(repo / "tests/ui/tst_ColorPicker.qml", root / "tests/tst_ColorPicker.qml")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
     env.pop("WAYLAND_DISPLAY", None)

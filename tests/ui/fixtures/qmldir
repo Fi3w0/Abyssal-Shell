@@ -6,3 +6,5 @@ singleton UpdateConfig 1.0 UpdateConfig.qml
 singleton AiUsage 1.0 AiUsage.qml
 singleton SystemInfo 1.0 SystemInfo.qml
 singleton Vpn 1.0 Vpn.qml
+singleton GpuStats 1.0 GpuStats.qml
+singleton PanelLayout 1.0 PanelLayout.qml
