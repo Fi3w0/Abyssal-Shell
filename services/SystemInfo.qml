@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
+import "../components/SystemStat.js" as Stat
 
 // Machine-wide stats, polled once for every bar on every monitor.
 Singleton {
@@ -178,6 +179,38 @@ fi
                 root.charging = status === "Charging" || status === "Full"
             }
         }
+    }
+
+    // Busiest processes for the system popup. Polled only while something
+    // sets processWatch (the popup, while open): two /proc snapshots 2 s
+    // apart, read with shell builtins, so it needs no ps/top.
+    property bool processWatch: false
+    property int processCount: 5
+    property var processes: []
+    property var _procSnapshot: null
+    onProcessWatchChanged: { _procSnapshot = null; processes = [] }
+    Process {
+        id: procPoll
+        command: ["sh", "-c", `read -r _ a b c d e f g h _ < /proc/stat; echo "total $((a+b+c+d+e+f+g+h))"
+echo "page $(getconf PAGESIZE 2>/dev/null || echo 4096)"
+for p in /proc/[0-9]*; do read -r l < "$p/stat" 2>/dev/null && echo "$l"; done`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const next = Stat.parseSnapshot(text)
+                root.processes = Stat.topProcesses(root._procSnapshot, next, root.processCount)
+                root._procSnapshot = next
+            }
+        }
+    }
+    Timer {
+        running: root.processWatch
+        interval: 2000; repeat: true; triggeredOnStart: true
+        onTriggered: if (!procPoll.running) procPoll.running = true
+    }
+
+    // The user's system monitor (empty command: first one installed).
+    function openMonitor(command, inTerminal) {
+        Quickshell.execDetached(Stat.monitorCommand(Quickshell.shellPath("scripts/terminal"), command, inTerminal))
     }
 
     function refreshFast() {

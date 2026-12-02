@@ -184,7 +184,7 @@ Scope {
                 source: ({
                     wifi: "WifiPage.qml", bluetooth: "BluetoothPage.qml", sound: "SoundPage.qml",
                     calendar: "CalendarView.qml", notifications: "NotificationList.qml", clock: "ClockCenter.qml",
-                    clipboard: "ClipboardPanel.qml", updates: "UpdatesPanel.qml", "update-settings": "UpdateSettingsPage.qml", "wallpaper-settings": "WallpaperSettings.qml", drives: "DrivesPanel.qml", usage: "AiUsagePanel.qml", "usage-settings": "AiUsageSettingsPage.qml"
+                    clipboard: "ClipboardPanel.qml", updates: "UpdatesPanel.qml", "update-settings": "UpdateSettingsPage.qml", "wallpaper-settings": "WallpaperSettings.qml", drives: "DrivesPanel.qml", usage: "AiUsagePanel.qml", system: "SystemPanel.qml", "usage-settings": "AiUsageSettingsPage.qml"
                 })[win.page] || ""
                 onLoaded: {
                     if (win.clipboard) item.dragTarget = card

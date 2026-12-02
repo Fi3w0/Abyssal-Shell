@@ -33,6 +33,17 @@ ColumnLayout {
         }
     }
 
+    Loader {
+        active: root.widgetId === "system"
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            SystemStatsEditor {
+                value: root.item ? root.item.stats : undefined
+                onChanged: stats => root.write("stats", stats)
+            }
+        }
+    }
+
     Repeater {
         model: root.schema
         delegate: ColumnLayout {
@@ -56,7 +67,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     sourceComponent: field.spec.type === "number" ? numberEditor
                         : field.spec.type === "gpu" ? gpuEditor
-                        : field.spec.type === "icon" ? iconEditor : choiceEditor
+                        : field.spec.type === "icon" ? iconEditor
+                        : field.spec.type === "string" ? stringEditor : choiceEditor
                 }
             }
 
@@ -66,6 +78,14 @@ ColumnLayout {
                     options: (field.spec.values || []).map(v => ({ value: v[0], label: v[1] }))
                     selectedValue: field.currentValue
                     onPicked: v => root.write(field.spec.key, v)
+                }
+            }
+            Component {
+                id: stringEditor
+                StringInput {
+                    value: String(field.currentValue ?? "")
+                    label: field.spec.label
+                    onCommitted: v => root.write(field.spec.key, v)
                 }
             }
             Component {
@@ -159,13 +179,19 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
+        visible: root.widgetId === "system"
+        text: "Leave the monitor command empty to open the first of btop, htop, btm, gtop or top that is installed."
+        color: Theme.subtext; font { family: Theme.font; pixelSize: 11 } wrapMode: Text.WordWrap
+    }
+    Text {
+        Layout.fillWidth: true
         visible: root.widgetId === "battery" && !SystemInfo.hasBattery
         text: "No laptop battery detected. This widget stays hidden outside edit mode."
         color: Theme.subtext; font { family: Theme.font; pixelSize: 11 } wrapMode: Text.WordWrap
     }
     Text {
         Layout.fillWidth: true
-        visible: root.widgetId === "gpu" || root.widgetId === "gpu-temp"
+        visible: root.widgetId === "gpu" || root.widgetId === "gpu-temp" || root.widgetId === "system"
         text: "Unavailable readings show —. Sleeping GPUs are left asleep."
         color: Theme.subtext; font { family: Theme.font; pixelSize: 11 } wrapMode: Text.WordWrap
     }

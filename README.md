@@ -62,6 +62,16 @@ read-only DRM/sysfs telemetry and optional `nvidia-smi`; unsupported readings
 show a dash. Intel usage is unavailable when its driver exposes no readable
 usage counter. Suspended devices are not woken for monitoring.
 
+System stats puts memory, CPU, GPU, both temperatures and the battery in one
+chip. In the inspector you pick which stats it shows, their order, and whether
+each one is a value, a small meter or just its icon. Each mouse button opens
+the details popup (meters, a CPU graph and the busiest processes), a system
+monitor, or nothing. Leave the monitor command empty to get the first of
+btop, htop, btm, gtop or top that is installed, or set any command, in a
+terminal or on its own. The process list reads `/proc` directly and only
+while the popup is open, so it needs no extra tools. The single-stat widgets
+are still there.
+
 Runtime dependencies include Python 3 (standard library only), Qt Quick
 Controls and Qt Quick Dialogs. Layout and appearance follow XDG config
 paths; optional raster assets follow XDG data paths. Fonts fall back to

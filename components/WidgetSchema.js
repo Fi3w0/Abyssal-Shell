@@ -14,6 +14,7 @@ var registry = ({
                                       { key: "scope", label: "Windows", values: [["all", "All monitors"], ["monitor", "This monitor"]], default: "all" }] },
         "clock":          { file: "Clock.qml",         name: "Clock",           icon: "clock", cat: "status", desc: "Time, optionally the date",
                             options: [{ key: "date", label: "Date", values: [[false, "Time"], [true, "Time + date"]], default: false }] },
+        "system":         { file: "System.qml",        name: "System stats",    icon: "gauge", cat: "system", desc: "Memory, CPU, GPU, temperatures and battery in one chip" },
         "ram":            { file: "Ram.qml",           name: "Memory",          icon: "memory", cat: "system", desc: "RAM in use" },
         "cpu":            { file: "Cpu.qml",           name: "CPU",             icon: "cpu", cat: "system", desc: "CPU usage" },
         "temp":           { file: "Temp.qml",          name: "CPU temperature", icon: "thermometer", cat: "system", desc: "Shows up when the CPU runs hot" },
@@ -61,6 +62,20 @@ function options(id) {
             if (id === "gpu-temp") extra.push(choice("unit", "Units", [["c", "Celsius"], ["f", "Fahrenheit"]], "c"))
         } else if (id === "ram") {
             extra = stat.concat([choice("format", "Readout", [["used", "Used (GiB)"], ["total", "Used / total"], ["percent", "Percent"]], "used")])
+        } else if (id === "system") {
+            const clickChoices = [["panel", "Details popup"], ["monitor", "System monitor"], ["none", "Do nothing"]]
+            extra = [{ key: "gpu", label: "GPU", type: "gpu", default: "auto" },
+                choice("ramFormat", "Memory", [["used", "Used (GiB)"], ["total", "Used / total"], ["percent", "Percent"]], "used"),
+                choice("unit", "Units", [["c", "Celsius"], ["f", "Fahrenheit"]], "c"),
+                numeric("gap", "Stat gap", 2, 20, 9, "px"),
+                choice("leftAction", "Left click", clickChoices, "panel"),
+                choice("middleAction", "Middle click", clickChoices, "none"),
+                choice("rightAction", "Right click", clickChoices, "monitor"),
+                { key: "monitor", label: "Monitor command", type: "string", default: "" },
+                choice("monitorTerminal", "Monitor runs", [[true, "In a terminal"], [false, "As its own app"]], true),
+                toggle("graph", "CPU graph", true),
+                toggle("processes", "Processes", true),
+                numeric("processCount", "Process rows", 3, 15, 5, "")]
         } else if (id === "battery") {
             extra = [toggle("showIcon", "Icon", true), toggle("showPercent", "Percentage", true),
                 choice("hideFull", "When full", [[false, "Keep showing"], [true, "Hide"]], false),

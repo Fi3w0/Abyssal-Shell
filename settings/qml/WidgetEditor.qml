@@ -6,7 +6,7 @@ SettingGroup {
     id: root
     title: "Widgets in this panel"
     objectName: "widgetEditor"
-    readonly property var gpuChoices: ["gpu", "gpu-temp"].includes(widgetId) ? Store.gpuChoices() : []
+    readonly property var gpuChoices: ["gpu", "gpu-temp", "system"].includes(widgetId) ? Store.gpuChoices() : []
     readonly property var imageOption: definition.options.find(o => o.type === "icon")
     FileDialog { id: imagePicker; nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.svg)"]; onAccepted: root.option(root.imageOption.key, decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))) }
     property string output: "*"
