@@ -186,15 +186,14 @@ class AiUsageBackendTests(unittest.TestCase):
 
     def test_prefs_thresholds_widget_and_rate_overrides(self):
         res = ai_usage.cmd_prefs(json.dumps({"costWindow": "30d", "currency": "€", "showSparkline": False, "refreshMinutes": 5,
-                                             "warnAt": 60, "critAt": 85, "widgetStyle": "percent", "widgetSource": "claude",
+                                             "warnAt": 60, "critAt": 85,
                                              "rates": [{"match": "GLM", "input": 1, "output": 2}, {"match": "", "input": 1}]}))
         prefs = res["prefs"]
         self.assertEqual((prefs["costWindow"], prefs["currency"], prefs["warnAt"], prefs["critAt"]), ("30d", "€", 60, 85))
-        self.assertEqual(prefs["widgetStyle"], "percent")
         self.assertEqual(prefs["rates"], [{"match": "glm", "input": 1.0, "output": 2.0, "cacheRead": 0.0, "cacheWrite": 0.0}])
         # Only chosen keys are stored; untouched prefs keep following the defaults.
         self.assertNotIn("hideUnavailable", ai_usage.load_config()["prefs"])
-        for bad in ({"costWindow": "forever"}, {"warnAt": 95}, {"widgetStyle": "pie"}, {"widgetSource": "../x"}):
+        for bad in ({"costWindow": "forever"}, {"warnAt": 95}, {"widgetStyle": "percent"}):
             with self.assertRaises(ValueError):
                 ai_usage.cmd_prefs(json.dumps(bad))
         with patch.object(ai_usage, "RATE_OVERRIDES", prefs["rates"]):

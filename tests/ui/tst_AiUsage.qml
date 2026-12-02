@@ -55,7 +55,7 @@ Item {
             panel.selectedTab = "overview"
             settingsPage.section = "providers"
             AiUsage.prefs = { costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2,
-                              hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, widgetStyle: "individual", widgetSource: "auto", rates: [] }
+                              hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, rates: [] }
             AiUsage.providers = [
                 {
                     id: "claude", name: "Claude Code", short: "C", icon: "claude", custom: false,
@@ -161,13 +161,6 @@ Item {
             mouseClick(dispTab)
             wait(10)
             compare(settingsPage.section, "display")
-            const style = findChild(settingsPage, "widgetStyle-percent")
-            const flick = findChild(settingsPage, "displayFlick")
-            flick.contentY = flick.contentHeight - flick.height
-            wait(10)
-            mouseClick(style)
-            wait(10)
-            compare(AiUsage.prefs.widgetStyle, "percent")
         }
 
         function test_providerOverridesAndPricing() {
@@ -203,15 +196,17 @@ Item {
 
         function test_widgetPercentStyleUsesRealLimitsOnly() {
             seedProviders()
-            AiUsage.prefs = Object.assign({}, AiUsage.prefs, { widgetStyle: "percent" })
-            wait(10)
-            compare(individualWidget.mode, "individual") // a widget's own mode wins
+            compare(individualWidget.mode, "individual")
             compare(mergedWidget.mode, "merged")
             // auto source shows only providers with readable limits.
             compare(individualWidget.providers.length, 1)
             compare(individualWidget.providers[0].id, "claude")
             // Real meters are drawn from modelData windows (Qt sequence, not a JS Array).
             compare(countByName(individualWidget, "widgetMeters"), 1)
+            // The 5h meter is filled to 42% of its width (regression: an id shadowed its value).
+            const fill = findChild(individualWidget, "widgetMeter5h")
+            verify(fill !== null)
+            verify(fill.width > 6)
         }
 
         function test_barWidgetMergedAndIndividualClicks() {

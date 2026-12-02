@@ -4,8 +4,8 @@ import "../services"
 
 // AI usage bar widget. Styles: individual (per-provider marks with 5h/weekly
 // underline meters), merged (one peak gauge) and percent (marks with the 5h %).
-// Style and source come from AI usage settings; a widget's own layout options
-// (mode, show) override them. Meters are drawn only from real quota windows.
+// Style (mode) and source (show) are the widget's own options in edit mode.
+// Meters are drawn only from real quota windows.
 Item {
     id: root
 
@@ -13,10 +13,9 @@ Item {
     readonly property var opts: ctx && ctx.options ? ctx.options : ({})
     readonly property bool vertical: ctx ? ctx.vertical : false
 
-    readonly property var prefs: AiUsage.prefs || ({})
-    readonly property string mode: opts.mode || prefs.widgetStyle || "individual" // individual | merged | percent
+    readonly property string mode: opts.mode || "individual" // individual | merged | percent
     readonly property bool percent: mode === "percent" && !vertical // no room for text on side bars
-    readonly property string source: opts.show || prefs.widgetSource || "auto" // auto | all | <provider id>
+    readonly property string source: opts.show || "auto" // auto | all | <provider id>
     readonly property bool weekly: opts.weekly !== false
     readonly property int maxBarProviders: Math.max(1, Math.min(8, Number(opts.maxBarProviders ?? 5) || 5))
     readonly property bool hoverCardEnabled: opts.hoverCard !== false
@@ -141,11 +140,11 @@ Item {
                 readonly property color tint: modelData.error ? Theme.danger : used !== null ? root.levelColor(used) : Theme.accent
                 readonly property string incident: modelData.status ? modelData.status.indicator : "none"
 
-                width: root.percent ? 22 + pct.implicitWidth : 20
+                width: root.percent ? 22 + pctLabel.implicitWidth : 20
                 height: root.percent ? 20 : root.weekly ? 25 : 21
 
                 Text {
-                    id: pct
+                    id: pctLabel
                     visible: root.percent
                     x: 22
                     anchors.verticalCenter: parent.verticalCenter
@@ -160,7 +159,7 @@ Item {
                         anchors.centerIn: parent
                         name: tool.modelData.icon || "gauge"
                         size: 16
-                        color: tool.used !== null && AiUsage.level(tool.used) === 2 ? Theme.rose : Theme.text
+                        color: Theme.text // brand marks stay neutral; the meters carry the level
                     }
                 }
 
@@ -176,8 +175,9 @@ Item {
                         width: parent.width; height: 3; radius: 1
                         color: Theme.alpha(Theme.text, 0.24)
                         Rectangle {
-                            readonly property real pct: tool.used !== null ? tool.used : 0
-                            width: pct > 0 ? Math.max(3, parent.width * Math.min(1, pct / 100)) : 0
+                            objectName: "widgetMeter5h"
+                            readonly property real used5h: tool.used !== null ? tool.used : 0
+                            width: used5h > 0 ? Math.max(3, parent.width * Math.min(1, used5h / 100)) : 0
                             height: parent.height; radius: 1
                             color: tool.tint
                             Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }

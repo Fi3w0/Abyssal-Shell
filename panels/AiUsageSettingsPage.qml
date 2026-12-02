@@ -7,7 +7,7 @@ import "../services"
 // Dedicated Drowned Archive settings page for the CodexBar AI tracker:
 //   1. Providers        toggle built-ins (Claude, Codex, OpenCode, Gemini, ...) & custom items
 //   2. Custom Endpoints add/edit/test openai_compat, http_json, command, json_file, status_only
-//   3. Display          cost, tokens, limits, pace, sparkline, window, currency, alerts, bar widget
+//   3. Display          cost, tokens, limits, pace, sparkline, window, currency, alerts
 //   4. Pricing          user price overrides for the API-cost estimate
 // Expanding a provider row shows its overrides (billing, visibility, name, order).
 // Pure QtQuick, zero hardcoded colours, centered icons.
@@ -847,50 +847,6 @@ ColumnLayout {
                 hint: qsTr("One notification per 5h or weekly window and level")
                 value: root.prefs.notify === true
                 onToggled: AiUsage.savePrefs({ notify: root.prefs.notify !== true })
-            }
-
-            Heading { title: qsTr("BAR WIDGET") }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 4
-                Text { Layout.fillWidth: true; text: qsTr("Style"); color: Theme.text; font { family: Theme.monoFont; pixelSize: 11; bold: true } }
-                Repeater {
-                    model: [{ id: "individual", label: qsTr("Meters") }, { id: "merged", label: qsTr("Gauge") }, { id: "percent", label: qsTr("Percent") }]
-                    delegate: ArchiveActionButton {
-                        required property var modelData
-                        objectName: "widgetStyle-" + modelData.id
-                        text: modelData.label
-                        checked: (root.prefs.widgetStyle || "individual") === modelData.id
-                        implicitHeight: 25
-                        horizontalPadding: 9
-                        onClicked: AiUsage.savePrefs({ widgetStyle: modelData.id })
-                    }
-                }
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 4
-                Text {
-                    width: 70
-                    height: 25
-                    verticalAlignment: Text.AlignVCenter
-                    text: qsTr("Shows")
-                    color: Theme.text
-                    font { family: Theme.monoFont; pixelSize: 11; bold: true }
-                }
-                Repeater {
-                    model: [{ id: "auto", name: qsTr("With limits") }, { id: "all", name: qsTr("All") }]
-                        .concat(AiUsage.shown.map(p => ({ id: p.id, name: p.name })))
-                    delegate: ArchiveActionButton {
-                        required property var modelData
-                        objectName: "widgetSource-" + modelData.id
-                        text: modelData.name
-                        checked: (root.prefs.widgetSource || "auto") === modelData.id
-                        implicitHeight: 25
-                        horizontalPadding: 9
-                        onClicked: AiUsage.savePrefs({ widgetSource: modelData.id })
-                    }
-                }
             }
 
         }

@@ -12,11 +12,11 @@ Singleton {
 
     property var data: ({
         providers: [], catalog: [], claude: null, codex: null, status: {},
-        prefs: { costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, widgetStyle: "individual", widgetSource: "auto", rates: [] }
+        prefs: { costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, rates: [] }
     })
     readonly property var providers: Array.isArray(data.providers) ? data.providers : []
     readonly property var catalog: Array.isArray(data.catalog) ? data.catalog : []
-    readonly property var prefs: data.prefs || ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, widgetStyle: "individual", widgetSource: "auto", rates: [] })
+    readonly property var prefs: data.prefs || ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, rates: [] })
     readonly property var claude: data.claude
     readonly property var codex: data.codex
     readonly property var status: data.status || ({})

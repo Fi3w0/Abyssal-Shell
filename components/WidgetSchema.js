@@ -79,7 +79,9 @@ function options(id) {
         } else if (["power", "quick-settings", "bluetooth", "notifications", "clipboard", "wallpaper"].includes(id)) {
             extra = [numeric("iconSize", "Icon size", 14, 26, 17, "px")]
         } else if (id === "ai-usage") {
-            extra = [choice("mode", "Display", [["individual", "Per-provider meters"], ["merged", "Merged peak pill"]], "individual"),
+            extra = [choice("mode", "Display", [["individual", "Per-provider meters"], ["merged", "Merged peak pill"], ["percent", "Icons with 5h %"]], "individual"),
+                choice("show", "Providers", [["auto", "With limits"], ["all", "All shown"], ["claude", "Claude"], ["codex", "Codex"],
+                                             ["kimi", "Kimi Code"], ["zai", "Z.ai"], ["gemini", "Antigravity"]], "auto"),
                 toggle("weekly", "Secondary bar", true),
                 numeric("maxBarProviders", "Max bar icons", 1, 8, 5, ""),
                 choice("whenEmpty", "When empty", [["hide", "Hide"], ["show", "Show"]], "show"),

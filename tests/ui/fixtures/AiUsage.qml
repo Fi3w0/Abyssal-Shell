@@ -3,7 +3,7 @@ import QtQuick
 QtObject {
     property var providers: []
     property var catalog: []
-    property var prefs: ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, widgetStyle: "individual", widgetSource: "auto", rates: [] })
+    property var prefs: ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, rates: [] })
     property var shown: providers.filter(p => p.available || p.error)
     property var metered: shown.filter(p => p.showBars && p.windows && p.windows.length > 0)
     property int activeCount: shown.length

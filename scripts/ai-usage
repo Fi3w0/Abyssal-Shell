@@ -67,8 +67,6 @@ DEFAULT_PREFS = {
     "warnAt": 70,
     "critAt": 90,
     "notify": False,
-    "widgetStyle": "individual",
-    "widgetSource": "auto",
     "rates": [],
 }
 BOOL_PREFS = ("showCost", "showTokens", "showLimits", "showPace", "showSparkline", "hideUnavailable", "notify")
@@ -252,10 +250,6 @@ def _pref_ok(key, v, cur):
     if key == "refreshMinutes" and type(v) is int and 1 <= v <= 60:
         return v
     if key in ("warnAt", "critAt") and type(v) is int and 1 <= v <= 100:
-        return v
-    if key == "widgetStyle" and v in ("individual", "merged", "percent"):
-        return v
-    if key == "widgetSource" and isinstance(v, str) and (v in ("auto", "all") or SAFE_ID.match(v)):
         return v
     if key == "rates" and isinstance(v, list):
         return ai_usage_pricing.normalize_overrides(v)
@@ -971,7 +965,8 @@ def probe_gemini(cost_window):
         glob.glob(os.path.join(GEMINI, "antigravity-cli", "brain", "*", ".system_generated", "logs", "transcript.jsonl")),
         key=os.path.getmtime, reverse=True,
     )
-    if not transcripts and not explicit_wins:
+    live_note = "" if explicit_wins else "Antigravity does not publish its quotas to other apps; tokens and cost come from agy transcripts."
+    if not transcripts and not explicit_wins and not os.path.isfile(os.path.join(GEMINI, "antigravity-cli", "antigravity-oauth-token")):
         return None
 
     cutoff = NOW - window_seconds(cost_window)
@@ -1041,9 +1036,10 @@ def probe_gemini(cost_window):
     total = inp + out + cache_r
     return {
         "windows": explicit_wins,
+        "limitsNote": live_note,
         "credits": explicit_credits,
         "model": latest_model,
-        "tokens": {"input": inp, "output": out, "cache": cache_r, "total": total},
+        "tokens": {"input": inp, "output": out, "cache": cache_r, "total": total} if total else None,
         "estCostUsd": round(est_usd, 2),
         "daily": [round(x, 2) for x in daily] if any(daily) else [],
         "rolling": {"fiveHourTokens": h5_tok, "fiveHourCost": round(h5_usd, 2), "weekTokens": w7_tok, "weekCost": round(w7_usd, 2)},

@@ -159,3 +159,4 @@ def fetch_zai(key, now):
         except RuntimeError as e:
             last = e
     raise last
+
