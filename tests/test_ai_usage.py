@@ -16,6 +16,10 @@ ai_usage = importlib.util.module_from_spec(spec)
 loader.exec_module(ai_usage)
 
 
+def ai_usage_opencode_scan(db):
+    return ai_usage.ai_usage_opencode.scan(str(db), ai_usage.NOW, 7 * 86400, ai_usage.estimate_cost, ai_usage.day_bucket_index)
+
+
 class AiUsageBackendTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -108,39 +112,96 @@ class AiUsageBackendTests(unittest.TestCase):
         self.assertFalse(res["available"])
         self.assertIn("NONEXISTENT_TEST_TOKEN_999", res["error"])
 
-    def test_opencode_sqlite_cost_tokens_and_prefs(self):
+    def _opencode_db(self):
         import sqlite3
         db = self.dir / "opencode.db"
         con = sqlite3.connect(str(db))
-        con.execute(
-            "CREATE TABLE session (id TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER, "
-            "tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER, model TEXT, time_updated INTEGER)"
-        )
+        con.execute("CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, seq INTEGER, "
+                    "time_created INTEGER, time_updated INTEGER, data TEXT)")
         now_ms = int(ai_usage.NOW * 1000)
-        con.execute(
-            "INSERT INTO session VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ("s1", 1.25, 100000, 25000, 5000, 500000, 0, json.dumps({"id": "deepseek-flash", "providerID": "deepseek"}), now_ms - 60000),
-        )
+
+        def msg(i, provider, model, cost, age_s, kind="assistant"):
+            data = {"model": {"id": model, "providerID": provider}, "cost": cost,
+                    "tokens": {"input": 1000, "output": 200, "reasoning": 50, "cache": {"read": 10000, "write": 0}}}
+            con.execute("INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                        (f"m{i}", "s", kind, i, now_ms - age_s * 1000, now_ms, json.dumps(data)))
+
+        msg(1, "deepseek", "deepseek-flash", 0.5, 60)
+        msg(2, "deepseek", "deepseek-flash", 0.25, 3 * 86400)
+        msg(3, "alibaba-token-plan", "glm-5.3", 0.0, 120)
+        msg(4, "deepseek", "deepseek-flash", 9.0, 40 * 86400)  # outside every window
+        msg(5, "deepseek", "deepseek-flash", 9.0, 60, kind="user")  # not an assistant reply
         con.commit()
         con.close()
-        with patch.object(ai_usage, "OPENCODE_DB", str(db)):
-            res = ai_usage.probe_opencode("7d")
-        self.assertIsNotNone(res)
-        self.assertEqual(res["estCostUsd"], 1.25)
-        self.assertEqual(res["tokens"]["total"], 630000)
-        self.assertEqual(res["model"], "deepseek/deepseek-flash")
-        self.assertEqual(len(res["daily"]), 7)
+        return db
 
-        prefs_res = ai_usage.cmd_prefs(json.dumps({"costWindow": "30d", "currency": "€", "showSparkline": False, "refreshMinutes": 5}))
-        self.assertEqual(prefs_res["prefs"]["costWindow"], "30d")
-        self.assertEqual(prefs_res["prefs"]["currency"], "€")
-        self.assertFalse(prefs_res["prefs"]["showSparkline"])
+    def test_opencode_splits_usage_by_upstream(self):
+        db = self._opencode_db()
+        oc = ai_usage_opencode_scan(db)
+        self.assertEqual(set(oc), {"deepseek", "alibaba-token-plan"})
+        ds = oc["deepseek"]
+        self.assertAlmostEqual(ds["cost"], 0.75)
+        self.assertEqual(ds["messages"], 2)
+        self.assertEqual(ds["tokens"]["output"], 500)  # output + reasoning
+        self.assertEqual(ds["tokens"]["total"], 2 * 11250)
+        self.assertEqual(ds["fiveHourTokens"], 11250)
+        self.assertEqual(oc["alibaba-token-plan"]["name"], "Alibaba Token Plan")
+        self.assertGreater(oc["alibaba-token-plan"]["estCostUsd"], 0)
+
+    def test_billing_kinds_decide_bars_and_overrides_apply(self):
+        db = self._opencode_db()
+        with patch.object(ai_usage, "OPENCODE_DB", str(db)), \
+             patch.object(ai_usage, "probe_claude", return_value={"windows": [ai_usage.window("5 hours", 40, ai_usage.NOW + 600, 300)]}), \
+             patch.object(ai_usage, "resolve_api_key", return_value=("", "")), \
+             patch.object(ai_usage, "fetch_status", return_value={"indicator": "none", "description": ""}):
+            ai_usage.cmd_toggle("codex", "false")
+            ai_usage.cmd_toggle("gemini", "false")
+            out = ai_usage.collect_all()
+            by = {p["id"]: p for p in out["providers"]}
+            self.assertEqual(by["claude"]["billing"], "subscription")
+            self.assertTrue(by["claude"]["showBars"])
+            self.assertEqual(by["deepseek"]["billing"], "api")
+            self.assertFalse(by["deepseek"]["showBars"])
+            self.assertEqual(by["deepseek"]["spentUsd"], 0.75)
+            self.assertEqual(by["deepseek"]["via"], "OpenCode")
+            plan = by["oc-alibaba-token-plan"]
+            self.assertEqual(plan["billing"], "plan")
+            self.assertFalse(plan["showBars"])
+            self.assertNotIn("opencode", by)
+
+            ai_usage.cmd_override("claude", json.dumps({"showBars": False, "name": "Claude Max", "order": 5}))
+            ai_usage.cmd_override("oc-alibaba-token-plan", json.dumps({"order": -1}))
+            out = ai_usage.collect_all()
+            by = {p["id"]: p for p in out["providers"]}
+            self.assertFalse(by["claude"]["showBars"])
+            self.assertEqual(by["claude"]["name"], "Claude Max")
+            self.assertEqual(out["providers"][0]["id"], "oc-alibaba-token-plan")
+            ai_usage.cmd_override("claude", json.dumps({"showBars": None, "name": None, "order": None}))
+            self.assertEqual(ai_usage.resolved_overrides(ai_usage.load_config()), {"oc-alibaba-token-plan": {"order": -1}})
         with self.assertRaises(ValueError):
-            ai_usage.cmd_prefs(json.dumps({"costWindow": "forever"}))
+            ai_usage.cmd_override("claude", json.dumps({"billing": "free-lunch"}))
+
+    def test_prefs_thresholds_widget_and_rate_overrides(self):
+        res = ai_usage.cmd_prefs(json.dumps({"costWindow": "30d", "currency": "€", "showSparkline": False, "refreshMinutes": 5,
+                                             "warnAt": 60, "critAt": 85, "widgetStyle": "percent", "widgetSource": "claude",
+                                             "rates": [{"match": "GLM", "input": 1, "output": 2}, {"match": "", "input": 1}]}))
+        prefs = res["prefs"]
+        self.assertEqual((prefs["costWindow"], prefs["currency"], prefs["warnAt"], prefs["critAt"]), ("30d", "€", 60, 85))
+        self.assertEqual(prefs["widgetStyle"], "percent")
+        self.assertEqual(prefs["rates"], [{"match": "glm", "input": 1.0, "output": 2.0, "cacheRead": 0.0, "cacheWrite": 0.0}])
+        for bad in ({"costWindow": "forever"}, {"warnAt": 95}, {"widgetStyle": "pie"}, {"widgetSource": "../x"}):
+            with self.assertRaises(ValueError):
+                ai_usage.cmd_prefs(json.dumps(bad))
+        with patch.object(ai_usage, "RATE_OVERRIDES", prefs["rates"]):
+            self.assertAlmostEqual(ai_usage.estimate_cost("glm-5.3", inp=1_000_000, out=1_000_000), 3.0)
 
     def test_estimate_cost_and_openai_compat_validation(self):
         cost = ai_usage.estimate_cost("claude-sonnet-4", inp=1_000_000, out=1_000_000)
         self.assertAlmostEqual(cost, 18.0, places=2)
+        # Versioned names must not fall through to older, pricier families.
+        self.assertAlmostEqual(ai_usage.estimate_cost("claude-opus-5-5", inp=1_000_000, out=1_000_000), 24.0)
+        self.assertAlmostEqual(ai_usage.estimate_cost("claude-sonnet-5-5", inp=1_000_000, out=1_000_000), 12.0)
+        self.assertAlmostEqual(ai_usage.estimate_cost("claude-opus-4-1", inp=1_000_000, out=1_000_000), 90.0)
         spec = ai_usage.validate_provider_spec({
             "name": "Local vLLM", "kind": "openai_compat", "url": "http://127.0.0.1:8000/v1"
         })
@@ -286,6 +347,20 @@ class AiUsageBackendTests(unittest.TestCase):
         self.assertIsNotNone(res)
         self.assertEqual([(w["name"], w["used"]) for w in res["windows"]], [("5 hours", 33.0), ("Week", 12.0)])
         self.assertIn("oauth/usage", res["sourceLabel"])
+        self.assertFalse(res["stale"])
+
+        # Ten minutes later the token is gone (re-login): the last good reading stays, marked stale.
+        (claude_dir / ".credentials.json").unlink()
+        with patch.object(ai_usage, "NOW", now + 600), \
+             patch.object(ai_usage, "CLAUDE_DIR", str(claude_dir)):
+            stale = ai_usage.probe_claude("7d", cache)
+        self.assertTrue(stale["stale"])
+        self.assertEqual([w["used"] for w in stale["windows"]], [33.0, 12.0])
+        # After the 5h window resets, its last-known value reads as 0%.
+        with patch.object(ai_usage, "NOW", now + 8000), \
+             patch.object(ai_usage, "CLAUDE_DIR", str(claude_dir)):
+            later = ai_usage.probe_claude("7d", cache)
+        self.assertEqual([w["used"] for w in later["windows"]], [0.0, 12.0])
 
 
 if __name__ == "__main__":

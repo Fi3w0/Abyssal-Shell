@@ -7,6 +7,7 @@
     ai-usage delete <id>           remove a custom provider (or disable built-in)
     ai-usage test <json>           probe a provider config without saving
     ai-usage prefs <json>          update display/metric preferences atomically
+    ai-usage override <id> <json>  per-provider billing/name/order/visibility overrides
 
 Config file: ~/.config/abyssal/ai-providers.json
 Secrets are never stored in config; HTTP endpoints reference env var names via
@@ -25,6 +26,10 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ai_usage_opencode  # noqa: E402
+import ai_usage_pricing  # noqa: E402
 
 NOW = time.time()
 HOME = os.path.expanduser("~")
@@ -57,23 +62,17 @@ DEFAULT_PREFS = {
     "showSparkline": True,
     "currency": "$",
     "refreshMinutes": 2,
+    "hideUnavailable": True,
+    "warnAt": 70,
+    "critAt": 90,
+    "notify": False,
+    "widgetStyle": "individual",
+    "widgetSource": "auto",
+    "rates": [],
 }
-
-# Approximate API rates (USD per 1M tokens): (input, output, cache_read, cache_write)
-MODEL_RATES = [
-    ("opus", (15.0, 75.0, 1.50, 18.75)),
-    ("sonnet", (3.0, 15.0, 0.30, 3.75)),
-    ("haiku", (0.8, 4.0, 0.08, 1.00)),
-    ("codex", (2.5, 10.0, 0.25, 0.0)),
-    ("gpt-5", (2.5, 10.0, 0.25, 0.0)),
-    ("gpt-4o", (2.5, 10.0, 0.25, 0.0)),
-    ("o3", (2.0, 8.0, 0.50, 0.0)),
-    ("o4", (1.1, 4.4, 0.28, 0.0)),
-    ("gemini", (1.25, 10.0, 0.31, 0.0)),
-    ("deepseek", (0.27, 1.10, 0.07, 0.0)),
-    ("kimi", (0.60, 2.50, 0.15, 0.0)),
-    ("mistral", (2.0, 6.0, 0.20, 0.0)),
-]
+BOOL_PREFS = ("showCost", "showTokens", "showLimits", "showPace", "showSparkline", "hideUnavailable", "notify")
+BILLING = ("auto", "subscription", "plan", "api", "local", "status")
+OVERRIDE_BOOLS = ("showBars", "showCost", "showTokens", "hideIdle")
 
 BUILTIN_CATALOG = [
     {
@@ -94,7 +93,7 @@ BUILTIN_CATALOG = [
         "id": "opencode", "name": "OpenCode", "short": "OC", "icon": "opencode",
         "kind": "builtin:opencode", "defaultEnabled": True,
         "statusUrl": "", "statusLink": "https://opencode.ai",
-        "hint": "Reads exact session cost and token totals from ~/.local/share/opencode/opencode.db."
+        "hint": "Reads ~/.local/share/opencode/opencode.db and splits usage by the provider that served it (DeepSeek, Kimi, Z.ai, ...)."
     },
     {
         "id": "gemini", "name": "Gemini (AGY)", "short": "G", "icon": "gemini",
@@ -161,18 +160,15 @@ def window_seconds(cost_window):
     return {"today": 86400, "7d": 7 * 86400, "30d": 30 * 86400}.get(cost_window, 7 * 86400)
 
 
-def rate_for_model(model_name, fallback=(3.0, 12.0, 0.30, 0.0)):
-    low = str(model_name or "").lower()
-    for needle, rates in MODEL_RATES:
-        if needle in low:
-            return rates
-    return fallback
+RATE_OVERRIDES = []  # set from prefs["rates"] in collect_all
 
 
-def estimate_cost(model_name, inp=0, out=0, cache_read=0, cache_write=0, fallback=(3.0, 12.0, 0.30, 0.0)):
-    ri, ro, rcr, rcw = rate_for_model(model_name, fallback)
-    usd = (max(0, inp) * ri + max(0, out) * ro + max(0, cache_read) * rcr + max(0, cache_write) * rcw) / 1_000_000.0
-    return round(usd, 4)
+def rate_for_model(model_name, fallback=ai_usage_pricing.FALLBACK):
+    return ai_usage_pricing.rate_for_model(model_name, RATE_OVERRIDES, fallback)
+
+
+def estimate_cost(model_name, inp=0, out=0, cache_read=0, cache_write=0, fallback=ai_usage_pricing.FALLBACK):
+    return ai_usage_pricing.estimate_cost(model_name, inp, out, cache_read, cache_write, fallback, RATE_OVERRIDES)
 
 
 def window(name, used, resets_at=None, minutes=None):
@@ -238,19 +234,70 @@ def load_config():
     return {"enabled": {}, "custom": [], "prefs": dict(DEFAULT_PREFS)}
 
 
+def _pref_ok(key, v, cur):
+    """Return the validated value for a pref change, or raise ValueError."""
+    if key == "costWindow" and v in ("today", "7d", "30d"):
+        return v
+    if key in BOOL_PREFS and isinstance(v, bool):
+        return v
+    if key == "currency" and v in ("$", "€", "£"):
+        return v
+    if key == "refreshMinutes" and type(v) is int and 1 <= v <= 60:
+        return v
+    if key in ("warnAt", "critAt") and type(v) is int and 1 <= v <= 100:
+        return v
+    if key == "widgetStyle" and v in ("individual", "merged", "percent"):
+        return v
+    if key == "widgetSource" and isinstance(v, str) and (v in ("auto", "all") or SAFE_ID.match(v)):
+        return v
+    if key == "rates" and isinstance(v, list):
+        return ai_usage_pricing.normalize_overrides(v)
+    raise ValueError("Invalid preference: " + str(key))
+
+
 def resolved_prefs(cfg):
     raw = cfg.get("prefs") if isinstance(cfg.get("prefs"), dict) else {}
     out = dict(DEFAULT_PREFS)
-    if raw.get("costWindow") in ("today", "7d", "30d"):
-        out["costWindow"] = raw["costWindow"]
-    for key in ("showCost", "showTokens", "showLimits", "showPace", "showSparkline"):
-        if isinstance(raw.get(key), bool):
-            out[key] = raw[key]
-    if raw.get("currency") in ("$", "€", "£"):
-        out["currency"] = raw["currency"]
-    if isinstance(raw.get("refreshMinutes"), int) and 1 <= raw["refreshMinutes"] <= 60:
-        out["refreshMinutes"] = raw["refreshMinutes"]
+    for k, v in raw.items():
+        try:
+            out[k] = _pref_ok(k, v, out)
+        except ValueError:
+            pass  # keep the default for invalid saved values
+    if out["warnAt"] >= out["critAt"]:
+        out["warnAt"], out["critAt"] = DEFAULT_PREFS["warnAt"], DEFAULT_PREFS["critAt"]
     return out
+
+
+def resolved_overrides(cfg):
+    raw = cfg.get("overrides") if isinstance(cfg.get("overrides"), dict) else {}
+    out = {}
+    for pid, o in raw.items():
+        if not (isinstance(pid, str) and SAFE_ID.match(pid) and isinstance(o, dict)):
+            continue
+        try:
+            out[pid] = validate_override(o)
+        except ValueError:
+            pass
+    return out
+
+
+def validate_override(o):
+    clean = {}
+    for k, v in o.items():
+        if k == "billing" and v in BILLING:
+            clean[k] = v
+        elif k in OVERRIDE_BOOLS and isinstance(v, bool):
+            clean[k] = v
+        elif k == "name" and isinstance(v, str) and len(v.strip()) <= 40:
+            if v.strip():
+                clean[k] = v.strip()
+        elif k == "order" and type(v) is int and -1000 <= v <= 1000:
+            clean[k] = v
+        elif v is None:
+            continue  # null clears a key
+        else:
+            raise ValueError("Invalid override: " + str(k))
+    return clean
 
 
 def save_config(cfg):
@@ -538,6 +585,7 @@ def fetch_claude_oauth_usage(oauth_cache):
         oauth_cache["claude"] = {"checked": int(NOW), "ok": False}
         return None
     oauth_cache["claude"] = {"checked": int(NOW), "ok": True, "rawWindows": raw_wins}
+    oauth_cache["claude_last"] = {"checked": int(NOW), "rawWindows": raw_wins}
     return {"windows": _materialize_windows(raw_wins), "updated": int(NOW)}
 
 
@@ -729,13 +777,24 @@ def probe_claude(cost_window, oauth_cache=None):
             updated = live.get("updated") or int(NOW)
             source_parts = ["oauth/usage"]
 
+    # Last resort: the last good OAuth reading. Expired windows read as 0%.
+    stale = False
+    if not wins and oauth_cache is not None and isinstance(oauth_cache.get("claude_last"), dict):
+        last = oauth_cache["claude_last"]
+        wins = _materialize_windows(last.get("rawWindows"))
+        if wins:
+            updated = int(last.get("checked") or NOW)
+            stale = True
+            source_parts = ["oauth/usage (last known)"]
+
     tokens, est_cost, daily, rolling = scan_claude_tokens(cost_window)
     if not wins and tokens["total"] == 0 and rolling["weekTokens"] == 0:
         return None
     if tokens["total"] > 0 or rolling["weekTokens"] > 0:
         source_parts.append("~/.claude")
     return {
-        "windows": wins, "updated": updated, "model": model,
+        "windows": wins, "updated": updated, "model": model, "stale": stale,
+        "limitsNote": "" if wins else "Limits appear after Claude Code signs in (or set scripts/claude-statusline as its status line).",
         "tokens": tokens, "estCostUsd": est_cost, "daily": daily, "rolling": rolling,
         "sourceLabel": " + ".join(source_parts) if source_parts else "~/.claude",
     }
@@ -849,57 +908,35 @@ def probe_codex(cost_window, oauth_cache=None):
     }
 
 
-def probe_opencode(cost_window):
-    if not os.path.isfile(OPENCODE_DB):
-        return None
-    cutoff_ms = int((NOW - window_seconds(cost_window)) * 1000)
-    week_ms = int((NOW - 7 * 86400) * 1000)
-    try:
-        con = sqlite3.connect(f"file:{OPENCODE_DB}?mode=ro", uri=True, timeout=1.0)
-        cur = con.cursor()
-        row = cur.execute(
-            "SELECT COALESCE(SUM(cost),0), COALESCE(SUM(tokens_input),0), COALESCE(SUM(tokens_output),0), "
-            "COALESCE(SUM(tokens_reasoning),0), COALESCE(SUM(tokens_cache_read),0), COALESCE(SUM(tokens_cache_write),0), "
-            "COUNT(*), MAX(time_updated) FROM session WHERE time_updated >= ?",
-            (cutoff_ms,),
-        ).fetchone()
-        latest = cur.execute("SELECT model, time_updated FROM session ORDER BY time_updated DESC LIMIT 1").fetchone()
-        daily_rows = cur.execute(
-            "SELECT time_updated, COALESCE(cost,0), COALESCE(tokens_input,0)+COALESCE(tokens_output,0) "
-            "FROM session WHERE time_updated >= ?",
-            (week_ms,),
-        ).fetchall()
-        con.close()
-    except Exception as e:
-        return {"error": f"OpenCode DB: {e}", "windows": [], "sourceLabel": "opencode.db"}
+# Upstreams that merge into a built-in card instead of getting their own.
+OPENCODE_MERGE = {"deepseek": "deepseek", "openrouter": "openrouter"}
 
-    cost_sum, ti, to, tr, tcr, tcw, sess_count, last_ms = row or (0, 0, 0, 0, 0, 0, 0, 0)
-    model_str = ""
-    if latest and latest[0]:
-        try:
-            m = json.loads(latest[0])
-            model_str = m.get("id") or ""
-            if m.get("providerID"):
-                model_str = f"{m['providerID']}/{model_str}" if model_str else m["providerID"]
-        except ValueError:
-            model_str = str(latest[0])
-    daily = [0.0] * 7
-    for ts_ms, scost, stoks in daily_rows:
-        bidx = day_bucket_index(ts_ms / 1000.0)
-        if bidx is not None:
-            daily[bidx] += float(scost) if scost else (float(stoks) / 100000.0)
-    total = int(ti) + int(to) + int(tr) + int(tcr) + int(tcw)
-    if total == 0 and not latest:
-        return None
-    updated = int((last_ms or (latest[1] if latest else 0)) / 1000) if (last_ms or (latest and latest[1])) else int(os.path.getmtime(OPENCODE_DB))
+
+def scan_opencode(cost_window):
+    """Per-upstream OpenCode usage, {} when OpenCode is absent or unreadable."""
+    if not os.path.isfile(OPENCODE_DB):
+        return {}
+    try:
+        return ai_usage_opencode.scan(OPENCODE_DB, NOW, window_seconds(cost_window), estimate_cost, day_bucket_index)
+    except Exception:
+        return {}
+
+
+def opencode_reading(u):
+    """Card reading for an OpenCode upstream with no built-in provider of its own."""
+    billed = u["cost"] > 0
     return {
         "windows": [],
-        "model": model_str,
-        "tokens": {"input": int(ti), "output": int(to) + int(tr), "cache": int(tcr) + int(tcw), "total": total},
-        "estCostUsd": round(float(cost_sum), 2),
-        "daily": [round(x, 3) for x in daily] if any(daily) else [],
-        "detail": f"{int(sess_count)} session(s) in window",
-        "updated": updated,
+        "billing": "api" if billed else "plan",
+        "via": "OpenCode",
+        "model": u["model"],
+        "tokens": u["tokens"] if u["tokens"]["total"] > 0 else None,
+        "spentUsd": round(u["cost"], 2) if billed else None,
+        "estCostUsd": round(u["estCostUsd"], 2),
+        "daily": u["daily"],
+        "rolling": {"fiveHourTokens": u["fiveHourTokens"], "weekTokens": u["weekTokens"]},
+        "detail": f"{u['messages']} message(s) in window",
+        "updated": u["updated"] or int(NOW),
         "sourceLabel": "opencode.db",
     }
 
@@ -1069,44 +1106,18 @@ def probe_ollama(spec):
     }
 
 
-def probe_deepseek(spec, cost_window="7d"):
+def probe_deepseek(spec, cost_window="7d", oc=None):
     env_name = spec.get("authEnv") or "DEEPSEEK_API_KEY"
     key, key_src = resolve_api_key("deepseek", env_name)
-    # Also scan local OpenCode DB for DeepSeek session spend/tokens if present.
-    ds_tokens, ds_cost, ds_daily = None, None, []
-    if os.path.isfile(OPENCODE_DB):
-        try:
-            cutoff_ms = int((NOW - window_seconds(cost_window)) * 1000)
-            week_ms = int((NOW - 7 * 86400) * 1000)
-            con = sqlite3.connect(f"file:{OPENCODE_DB}?mode=ro", uri=True, timeout=1.0)
-            cur = con.cursor()
-            row = cur.execute(
-                "SELECT COALESCE(SUM(cost),0), COALESCE(SUM(tokens_input),0), COALESCE(SUM(tokens_output),0), "
-                "COALESCE(SUM(tokens_reasoning),0), COALESCE(SUM(tokens_cache_read),0), COALESCE(SUM(tokens_cache_write),0) "
-                "FROM session WHERE time_updated >= ? AND model LIKE '%deepseek%'",
-                (cutoff_ms,),
-            ).fetchone()
-            drows = cur.execute(
-                "SELECT time_updated, COALESCE(cost,0) FROM session WHERE time_updated >= ? AND model LIKE '%deepseek%'",
-                (week_ms,),
-            ).fetchall()
-            con.close()
-            if row and (row[1] + row[2] + row[3] + row[4] + row[5]) > 0:
-                tot = int(row[1] + row[2] + row[3] + row[4] + row[5])
-                ds_tokens = {"input": int(row[1]), "output": int(row[2] + row[3]), "cache": int(row[4] + row[5]), "total": tot}
-                ds_cost = round(float(row[0]), 2)
-                ds_daily = [0.0] * 7
-                for ts_ms, sc in drows:
-                    bidx = day_bucket_index(ts_ms / 1000.0)
-                    if bidx is not None:
-                        ds_daily[bidx] += float(sc)
-                ds_daily = [round(x, 3) for x in ds_daily] if any(ds_daily) else []
-        except Exception:
-            pass
+    u = (oc or {}).get("deepseek")
+    ds_tokens = u["tokens"] if u and u["tokens"]["total"] > 0 else None
+    ds_spent = round(u["cost"], 2) if u else None
+    ds_daily = u["daily"] if u else []
+    via = "OpenCode" if u else ""
     if not key:
         if ds_tokens:
-            return {"windows": [], "tokens": ds_tokens, "estCostUsd": ds_cost, "daily": ds_daily,
-                    "detail": "Local OpenCode usage · add API key in Settings for live balance", "updated": int(NOW), "sourceLabel": "opencode.db"}
+            return {"windows": [], "tokens": ds_tokens, "spentUsd": ds_spent, "daily": ds_daily, "via": via,
+                    "detail": "Add an API key in settings for the live balance", "updated": int(NOW), "sourceLabel": "opencode.db"}
         return None
     req = urllib.request.Request(
         "https://api.deepseek.com/user/balance",
@@ -1116,10 +1127,10 @@ def probe_deepseek(spec, cost_window="7d"):
         with urllib.request.urlopen(req, timeout=8) as r:
             body = json.load(r)
     except Exception as e:
-        return {"error": f"DeepSeek API failed: {e}", "windows": [], "tokens": ds_tokens, "estCostUsd": ds_cost, "sourceLabel": key_src}
+        return {"error": f"DeepSeek API failed: {e}", "windows": [], "tokens": ds_tokens, "spentUsd": ds_spent, "via": via, "sourceLabel": key_src}
     infos = body.get("balance_infos") or []
     if not infos:
-        return {"windows": [], "tokens": ds_tokens, "estCostUsd": ds_cost, "daily": ds_daily,
+        return {"windows": [], "tokens": ds_tokens, "spentUsd": ds_spent, "daily": ds_daily, "via": via,
                 "detail": "API connected" + (" · available" if body.get("is_available") else ""),
                 "updated": int(NOW), "sourceLabel": f"api.deepseek.com ({key_src})"}
     first = infos[0]
@@ -1129,8 +1140,9 @@ def probe_deepseek(spec, cost_window="7d"):
         "windows": [],
         "credits": {"remaining": round(bal, 2), "unit": "$" if cur_code == "USD" else cur_code + " "},
         "tokens": ds_tokens,
-        "estCostUsd": ds_cost,
+        "spentUsd": ds_spent,
         "daily": ds_daily,
+        "via": via,
         "detail": f"Granted {first.get('granted_balance', '0')} · Topped up {first.get('topped_up_balance', '0')}",
         "updated": int(NOW),
         "sourceLabel": f"api.deepseek.com ({key_src})",
@@ -1301,7 +1313,29 @@ def probe_json_file(spec):
     return out
 
 
-def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None):
+DEFAULT_BILLING = {
+    "builtin:claude": "subscription", "builtin:codex": "subscription", "builtin:gemini": "plan",
+    "builtin:deepseek": "api", "builtin:openrouter": "api", "openai_compat": "api", "http_json": "api",
+    "builtin:ollama": "local", "builtin:copilot": "status", "builtin:cursor": "status", "status_only": "status",
+}
+
+
+def billing_for(kind, reading, override):
+    """subscription = real quota windows, plan = flat plan without readable limits,
+    api = pay per token, local = self-hosted, status = service status only."""
+    chosen = (override or {}).get("billing", "auto")
+    if chosen != "auto":
+        return chosen
+    if reading and reading.get("windows"):
+        return "subscription"
+    if reading and reading.get("billing"):
+        return reading["billing"]
+    if reading and reading.get("credits"):
+        return "api"
+    return DEFAULT_BILLING.get(kind, "status")
+
+
+def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None, oc=None, override=None):
     kind = spec.get("kind") or "status_only"
     st = fetch_status(spec.get("statusUrl") or "", status_cache)
     reading = None
@@ -1309,8 +1343,8 @@ def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None):
         reading = probe_claude(cost_window, oauth_cache)
     elif kind == "builtin:codex":
         reading = probe_codex(cost_window, oauth_cache)
-    elif kind == "builtin:opencode":
-        reading = probe_opencode(cost_window)
+    elif kind == "opencode:upstream":
+        reading = opencode_reading(spec["usage"])
     elif kind == "builtin:gemini":
         reading = probe_gemini(cost_window)
     elif kind == "builtin:openrouter":
@@ -1322,7 +1356,7 @@ def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None):
     elif kind == "builtin:cursor":
         reading = probe_cursor()
     elif kind == "builtin:deepseek":
-        reading = probe_deepseek(spec, cost_window)
+        reading = probe_deepseek(spec, cost_window, oc)
     elif kind == "http_json":
         reading = probe_http_json(spec)
     elif kind == "openai_compat":
@@ -1334,41 +1368,62 @@ def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None):
     elif kind == "status_only":
         reading = {"windows": [], "detail": st.get("description") or "Status monitor", "updated": int(NOW), "sourceLabel": "status"}
 
+    # OpenCode traffic to a merge target (e.g. OpenRouter) lands on its card.
+    u = (oc or {}).get(next((k for k, v in OPENCODE_MERGE.items() if v == spec["id"]), ""), None)
+    if u and kind != "builtin:deepseek":
+        reading = dict(reading or {"windows": [], "updated": u["updated"], "sourceLabel": "opencode.db"})
+        reading.setdefault("tokens", u["tokens"])
+        reading.setdefault("spentUsd", round(u["cost"], 2))
+        reading.setdefault("via", "OpenCode")
+
+    override = override or {}
     windows = (reading or {}).get("windows") or []
+    billing = billing_for(kind, reading, override)
     primary = windows[0]["used"] if windows else None
     secondary = windows[1]["used"] if len(windows) > 1 else None
+    r = reading or {}
     return {
         "id": spec["id"],
-        "name": spec["name"],
+        "name": override.get("name") or spec["name"],
         "short": spec.get("short") or spec["name"][0].upper(),
         "icon": spec.get("icon") or "gauge",
         "kind": kind,
-        "custom": spec["id"] not in BUILTIN_BY_ID,
+        "custom": spec["id"] not in BUILTIN_BY_ID and kind != "opencode:upstream",
         "enabled": spec.get("enabled", True),
         "status": st,
         "statusLink": spec.get("statusLink") or spec.get("statusUrl") or "",
         "available": reading is not None and not reading.get("error"),
-        "error": (reading or {}).get("error") or "",
+        "error": r.get("error") or "",
         "hint": spec.get("hint") or "",
+        "billing": billing,
+        "showBars": bool(windows) and override.get("showBars", billing == "subscription"),
+        "showCost": override.get("showCost", True),
+        "showTokens": override.get("showTokens", True),
+        "hideIdle": override.get("hideIdle", False),
+        "order": override.get("order", 0),
+        "via": r.get("via") or "",
+        "stale": bool(r.get("stale")),
+        "limitsNote": r.get("limitsNote") or "",
         "windows": windows,
-        "credits": (reading or {}).get("credits"),
-        "tokens": (reading or {}).get("tokens"),
-        "estCostUsd": (reading or {}).get("estCostUsd"),
-        "daily": (reading or {}).get("daily") or [],
-        "rolling": (reading or {}).get("rolling"),
-        "model": (reading or {}).get("model") or "",
-        "detail": (reading or {}).get("detail") or "",
-        "sourceLabel": (reading or {}).get("sourceLabel") or kind,
-        "updated": (reading or {}).get("updated"),
+        "credits": r.get("credits"),
+        "tokens": r.get("tokens"),
+        "estCostUsd": r.get("estCostUsd"),
+        "spentUsd": r.get("spentUsd"),
+        "daily": r.get("daily") or [],
+        "rolling": r.get("rolling"),
+        "model": r.get("model") or "",
+        "detail": r.get("detail") or "",
+        "sourceLabel": r.get("sourceLabel") or kind,
+        "updated": r.get("updated"),
         "primaryUsed": primary,
         "secondaryUsed": secondary,
-        "local": bool((reading or {}).get("local")),
+        "local": bool(r.get("local")) or billing == "local",
         "hasKey": has_saved_key(spec["id"], spec.get("authEnv", "")),
-        "config": spec,
+        "config": {k: v for k, v in spec.items() if k != "usage"},
     }
 
 
-def resolved_catalog(cfg):
+def resolved_catalog(cfg, oc=None):
     enabled_map = cfg.get("enabled") if isinstance(cfg.get("enabled"), dict) else {}
     custom_list = cfg.get("custom") if isinstance(cfg.get("custom"), list) else []
     custom_by_id = {c["id"]: c for c in custom_list if isinstance(c, dict) and "id" in c}
@@ -1391,27 +1446,54 @@ def resolved_catalog(cfg):
             entry["builtin"] = False
             entry["enabled"] = enabled_map.get(c["id"], c.get("enabled", True))
             items.append(entry)
+    # OpenCode upstreams without a built-in card become their own providers.
+    taken = {i["id"] for i in items}
+    enabled_ids = {i["id"] for i in items if i.get("enabled")}
+    for uid, u in sorted((oc or {}).items()):
+        target = OPENCODE_MERGE.get(uid)
+        if target and target in enabled_ids:
+            continue
+        pid = "oc-" + uid
+        if pid in taken:
+            continue
+        items.append({
+            "id": pid, "name": u["name"], "short": u["name"][:1].upper(), "icon": u["icon"],
+            "kind": "opencode:upstream", "builtin": True, "derived": True, "usage": u,
+            "enabled": bool(enabled_map.get(pid, True)), "statusUrl": "", "statusLink": "",
+            "hint": "Usage OpenCode routed to " + u["providerID"] + ".",
+        })
     return items
 
 
 def collect_all():
+    global RATE_OVERRIDES
     cfg = load_config()
     prefs = resolved_prefs(cfg)
+    RATE_OVERRIDES = prefs["rates"]
+    overrides = resolved_overrides(cfg)
     status_cache = read_status_cache()
     oauth_cache = read_oauth_cache()
-    catalog = resolved_catalog(cfg)
-    providers = [probe_provider(spec, status_cache, prefs["costWindow"], oauth_cache) for spec in catalog if spec.get("enabled")]
+    base = resolved_catalog(cfg)
+    oc_on = any(c["id"] == "opencode" and c.get("enabled") for c in base)
+    oc = scan_opencode(prefs["costWindow"]) if oc_on else {}
+    catalog = [c for c in resolved_catalog(cfg, oc) if c["id"] != "opencode"]
+    providers = [probe_provider(spec, status_cache, prefs["costWindow"], oauth_cache, oc, overrides.get(spec["id"]))
+                 for spec in catalog if spec.get("enabled")]
+    providers.sort(key=lambda p: p["order"])  # stable: catalog order breaks ties
     by_id = {p["id"]: p for p in providers}
     claude_p = by_id.get("claude")
     codex_p = by_id.get("codex")
+    opencode_entry = next(c for c in base if c["id"] == "opencode")
     out = {
         "providers": providers,
         "prefs": prefs,
         "catalog": [{"id": c["id"], "name": c["name"], "short": c.get("short", c["name"][0].upper()),
                      "icon": c.get("icon", "gauge"), "kind": c.get("kind", "status_only"),
-                     "builtin": c["builtin"], "enabled": bool(c.get("enabled")),
+                     "builtin": c["builtin"], "derived": bool(c.get("derived")), "enabled": bool(c.get("enabled")),
                      "hasKey": has_saved_key(c["id"], c.get("authEnv", "")),
-                     "hint": c.get("hint", ""), "config": c} for c in catalog],
+                     "override": overrides.get(c["id"], {}),
+                     "hint": c.get("hint", ""), "config": {k: v for k, v in c.items() if k != "usage"}}
+                    for c in [opencode_entry] + catalog],
         "claude": {"windows": claude_p["windows"], "updated": claude_p["updated"], "model": claude_p["model"]} if (claude_p and claude_p["available"]) else None,
         "codex": {"windows": codex_p["windows"], "updated": codex_p["updated"]} if (codex_p and codex_p["available"]) else None,
         "status": {
@@ -1466,19 +1548,34 @@ def cmd_prefs(raw_json):
     cfg = load_config()
     cur = resolved_prefs(cfg)
     for k, v in changes.items():
-        if k == "costWindow" and v in ("today", "7d", "30d"):
-            cur[k] = v
-        elif k in ("showCost", "showTokens", "showLimits", "showPace", "showSparkline") and isinstance(v, bool):
-            cur[k] = v
-        elif k == "currency" and v in ("$", "€", "£"):
-            cur[k] = v
-        elif k == "refreshMinutes" and type(v) is int and 1 <= v <= 60:
-            cur[k] = v
-        else:
-            raise ValueError("Invalid preference: " + str(k))
+        cur[k] = _pref_ok(k, v, cur)
+    if cur["warnAt"] >= cur["critAt"]:
+        raise ValueError("Warning threshold must be below critical")
     cfg["prefs"] = cur
     save_config(cfg)
     return {"ok": True, "prefs": cur}
+
+
+def cmd_override(pid, raw_json):
+    """Merge per-provider display overrides; a null value clears that key."""
+    if not SAFE_ID.match(pid):
+        raise ValueError("Invalid provider id")
+    changes = json.loads(raw_json)
+    if not isinstance(changes, dict):
+        raise ValueError("Override must be an object")
+    cfg = load_config()
+    allo = cfg.get("overrides") if isinstance(cfg.get("overrides"), dict) else {}
+    merged = dict(allo.get(pid) or {})
+    merged.update(changes)
+    merged = {k: v for k, v in merged.items() if v is not None}
+    clean = validate_override(merged)
+    if clean:
+        allo[pid] = clean
+    else:
+        allo.pop(pid, None)
+    cfg["overrides"] = allo
+    save_config(cfg)
+    return {"ok": True, "id": pid, "override": clean}
 
 
 def cmd_set_key(pid, raw_key=None):
@@ -1522,6 +1619,8 @@ def main():
             json.dump(cmd_delete(args[1]), sys.stdout)
         elif args[0] == "prefs" and len(args) == 2:
             json.dump(cmd_prefs(args[1]), sys.stdout)
+        elif args[0] == "override" and len(args) == 3:
+            json.dump(cmd_override(args[1], args[2]), sys.stdout)
         elif args[0] == "set-key" and len(args) == 2:
             json.dump(cmd_set_key(args[1]), sys.stdout)
         elif args[0] == "test" and len(args) == 2:
