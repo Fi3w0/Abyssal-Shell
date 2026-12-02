@@ -13,8 +13,12 @@ Item {
     readonly property var opts: ctx && ctx.options ? ctx.options : ({})
     readonly property bool vertical: ctx ? ctx.vertical : false
     readonly property var gpu: GpuStats.device(opts.gpu || "auto")
-    readonly property var stats: Stat.normalize(opts.stats).map(s => Object.assign({ info: Stat.info(s.id, SystemInfo, root.gpu, root.opts) }, s))
-                                                     .filter(s => s.info.available)
+    // Only the list's shape (which stats, in what order, how) is the model,
+    // as a string so it changes only when the shape does. Values update inside
+    // the delegates; rebuilding them each tick would restart every meter at 0.
+    readonly property string statsKey: JSON.stringify(Stat.normalize(opts.stats)
+        .filter(s => Stat.info(s.id, SystemInfo, root.gpu, root.opts).available))
+    readonly property var stats: JSON.parse(statsKey)
     readonly property bool shown: stats.length > 0
     readonly property bool open: Shell.detail !== null && Shell.detail.page === "system" && Shell.detail.output === (ctx ? ctx.output : "")
 
@@ -67,25 +71,26 @@ Item {
             model: root.vertical ? [] : root.stats
             delegate: Row {
                 required property var modelData
+                readonly property var info: Stat.info(modelData.id, SystemInfo, root.gpu, root.opts)
                 spacing: 4
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: modelData.info.icon; size: 15
-                    color: root.tint(modelData.info.level)
+                    name: info.icon; size: 15
+                    color: root.tint(info.level)
                 }
                 Text {
                     visible: modelData.style === "text"
                     anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.info.value
-                    color: modelData.info.level === "warn" ? Theme.warn : Theme.text
+                    text: info.value
+                    color: info.level === "warn" ? Theme.warn : Theme.text
                     font { family: Theme.font; pixelSize: 11; bold: true }
                 }
                 Meter {
                     visible: modelData.style === "bar"
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18; height: 4
-                    frac: modelData.info.frac
-                    fill: modelData.info.level === "" ? Theme.text : root.tint(modelData.info.level)
+                    frac: info.frac
+                    fill: info.level === "" ? Theme.text : root.tint(info.level)
                 }
             }
         }
@@ -100,25 +105,26 @@ Item {
             model: root.vertical ? root.stats : []
             delegate: Column {
                 required property var modelData
+                readonly property var info: Stat.info(modelData.id, SystemInfo, root.gpu, root.opts)
                 spacing: 2
                 Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: modelData.info.icon; size: 15
-                    color: root.tint(modelData.info.level)
+                    name: info.icon; size: 15
+                    color: root.tint(info.level)
                 }
                 Text {
                     visible: modelData.style === "text"
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: modelData.info.value
-                    color: modelData.info.level === "warn" ? Theme.warn : Theme.text
+                    text: info.value
+                    color: info.level === "warn" ? Theme.warn : Theme.text
                     font { family: Theme.font; pixelSize: 9; bold: true }
                 }
                 Meter {
                     visible: modelData.style === "bar"
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 16; height: 3
-                    frac: modelData.info.frac
-                    fill: modelData.info.level === "" ? Theme.text : root.tint(modelData.info.level)
+                    frac: info.frac
+                    fill: info.level === "" ? Theme.text : root.tint(info.level)
                 }
             }
         }

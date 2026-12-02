@@ -21,7 +21,10 @@ ColumnLayout {
         return item || ({})
     }
     readonly property var gpu: GpuStats.device(opts.gpu || "auto")
-    readonly property var rows: Stat.ids.map(id => ({ id: id, info: Stat.info(id, SystemInfo, gpu, opts) })).filter(r => r.info.available)
+    // Ids only, as a string: the rows (and their meter animations) survive
+    // each stats tick; values update inside the delegates.
+    readonly property string rowsKey: JSON.stringify(Stat.ids.filter(id => Stat.info(id, SystemInfo, gpu, opts).available))
+    readonly property var rows: JSON.parse(rowsKey)
     readonly property bool showGraph: opts.graph !== false
     readonly property bool showProcesses: opts.processes !== false
     readonly property int processCount: opts.processCount ?? 5
@@ -47,16 +50,17 @@ ColumnLayout {
         model: root.rows
         delegate: ColumnLayout {
             required property var modelData
+            readonly property var info: Stat.info(modelData, SystemInfo, root.gpu, root.opts)
             Layout.fillWidth: true
             spacing: 4
             RowLayout {
                 Layout.fillWidth: true
-                Icon { name: modelData.info.icon; size: 14; color: Theme.subtext }
-                Text { text: Stat.names[modelData.id]; color: Theme.subtext; font { family: Theme.font; pixelSize: 11 } }
+                Icon { name: info.icon; size: 14; color: Theme.subtext }
+                Text { text: Stat.names[modelData]; color: Theme.subtext; font { family: Theme.font; pixelSize: 11 } }
                 Item { Layout.fillWidth: true }
                 Text {
-                    text: modelData.info.detail
-                    color: modelData.info.level === "warn" ? Theme.warn : modelData.info.level === "danger" ? Theme.danger : Theme.text
+                    text: info.detail
+                    color: info.level === "warn" ? Theme.warn : info.level === "danger" ? Theme.danger : Theme.text
                     font { family: Theme.monoFont; pixelSize: 11; bold: true }
                     elide: Text.ElideRight
                     Layout.maximumWidth: 200
@@ -68,9 +72,9 @@ ColumnLayout {
                 radius: 2
                 color: Theme.alpha(Theme.text, 0.1)
                 Rectangle {
-                    width: parent.width * Math.max(0, Math.min(1, modelData.info.frac))
+                    width: parent.width * Math.max(0, Math.min(1, info.frac))
                     height: parent.height; radius: 2
-                    color: modelData.info.level === "warn" ? Theme.warn : modelData.info.level === "danger" ? Theme.danger : Theme.accent
+                    color: info.level === "warn" ? Theme.warn : info.level === "danger" ? Theme.danger : Theme.accent
                     Behavior on width { NumberAnimation { duration: Theme.anim } }
                 }
             }

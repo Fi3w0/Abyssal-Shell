@@ -53,6 +53,20 @@ Item {
             verify(chip.implicitWidth < 240, "chip width " + chip.implicitWidth)
         }
 
+        function test_valueTickKeepsModel() {
+            // Meters animate only if their delegates survive a stats tick.
+            const before = chip.stats, rows = panel.rows
+            SystemInfo.cpuPct = 64
+            SystemInfo.ramUsedMb = 5000
+            verify(chip.stats === before, "chip model rebuilt on a value change")
+            verify(panel.rows === rows, "popup rows rebuilt on a value change")
+            SystemInfo.hasBattery = false
+            verify(chip.stats !== before, "model follows a stat appearing or going away")
+            SystemInfo.hasBattery = true
+            SystemInfo.cpuPct = 5
+            SystemInfo.ramUsedMb = 3072
+        }
+
         function test_stylesAndOrder() {
             compare(styled.stats.map(s => s.id + ":" + s.style), ["cpu:bar", "battery:icon"])
             verify(styled.implicitWidth < chip.implicitWidth)
