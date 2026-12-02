@@ -5,6 +5,7 @@ The shell exchanges JSON lines with this worker. Old wallpaper snapshots
 are shown below application windows until the new background is ready.
 No shell commands are assembled from filenames or monitor names.
 """
+import gslapper_backend
 import hashlib
 import json
 import os
@@ -125,9 +126,16 @@ def cleanup():
             if proc.stat().st_uid != os.getuid():
                 continue
             args = (proc / "cmdline").read_bytes().split(b"\0")
-            if not args or os.path.basename(os.fsdecode(args[0])) != "mpvpaper":
+            if not args:
                 continue
-            if not any(b"input-ipc-server=" in arg and b"abyssal-wallpaper-" in arg for arg in args):
+            name = os.path.basename(os.fsdecode(args[0]))
+            if name == "mpvpaper":
+                if not any(b"input-ipc-server=" in arg and b"abyssal-wallpaper-" in arg for arg in args):
+                    continue
+            elif name == "gslapper":
+                if not any(b"abyssal-wallpaper-" in arg for arg in args):
+                    continue
+            else:
                 continue
             env = (proc / "environ").read_bytes().split(b"\0")
             if os.fsencode("WAYLAND_DISPLAY=" + display) not in env:
@@ -150,6 +158,7 @@ class Player:
         self.current = None
         self.pending = initial
         self.video = None
+        self.video_backend = None
         self.requested_pause = False
         self.sequence = 0
         self.selector = selectors.DefaultSelector()
@@ -190,13 +199,17 @@ class Player:
     def stop_video(self):
         if self.video is None:
             return
-        self.video.terminate()
-        try:
-            self.video.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            self.video.kill()
-            self.video.wait()
+        if self.video_backend == "gslapper":
+            self.video.stop()
+        else:
+            self.video.terminate()
+            try:
+                self.video.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.video.kill()
+                self.video.wait()
         self.video = None
+        self.video_backend = None
         self.requested_pause = False
         self.socket.unlink(missing_ok=True)
 
@@ -206,7 +219,10 @@ class Player:
         # refreshes must not undo mpvpaper's own hidden-surface auto-pause.
         if self.video is None or paused == getattr(self, "requested_pause", False):
             return
-        ipc(self.socket, ["set_property", "pause", paused])
+        if self.video_backend == "gslapper":
+            self.video.set_paused(paused)
+        else:
+            ipc(self.socket, ["set_property", "pause", paused])
         self.requested_pause = paused
 
     def snapshot(self):
@@ -214,6 +230,8 @@ class Player:
             return ""
         if self.current.get("kind") != "video":
             return self.current["source"]
+        if self.video_backend == "gslapper":
+            return ""
         path = Path(self.temp.name) / ("frame-" + str(self.sequence) + ".png")
         Path(self.temp.name).mkdir(parents=True, exist_ok=True)
         # Retain only the latest captures; browsing must not accumulate PNGs.
@@ -251,24 +269,31 @@ class Player:
         self.stop_video()
         emit(native="", sequence=sequence)
         if config.get("kind") == "video":
-            opts = ("hwdec=" + config.get("hwdec", "auto")
-                    + " loop-file=inf no-audio terminal=no cache=no demuxer-readahead-secs=0"
-                    + (" panscan=1.0" if config.get("fit", "crop") == "crop" else "")
-                    + " " + config.get("options", "") + " input-ipc-server=" + str(self.socket))
-            # awww uses Background. Videos sit above it, below applications.
-            self.video = subprocess.Popen(["mpvpaper", "-l", "bottom", "-p", "-o", opts, config["output"], config["source"]],
-                                          stdout=subprocess.DEVNULL, stderr=sys.stderr)
-            deadline = time.monotonic() + 5
-            ready = False
-            while time.monotonic() < deadline and self.video.poll() is None:
-                try:
-                    if ipc(self.socket, ["get_property", "video-params"]):
-                        ready = True
-                        break
-                except (OSError, ValueError):
-                    pass
-                time.sleep(0.05)
-            if not ready:
+            started = False
+            if gslapper_backend.GslapperVideo.available():
+                self.video = gslapper_backend.GslapperVideo(
+                    config["output"], config["source"], str(self.socket), config)
+                self.video_backend = "gslapper"
+                started = self.video.start()
+            else:
+                opts = ("hwdec=" + config.get("hwdec", "auto")
+                        + " loop-file=inf no-audio terminal=no cache=no demuxer-readahead-secs=0"
+                        + (" panscan=1.0" if config.get("fit", "crop") == "crop" else "")
+                        + " " + config.get("options", "") + " input-ipc-server=" + str(self.socket))
+                # awww uses Background. Videos sit above it, below applications.
+                self.video = subprocess.Popen(["mpvpaper", "-l", "bottom", "-p", "-o", opts, config["output"], config["source"]],
+                                              stdout=subprocess.DEVNULL, stderr=sys.stderr)
+                self.video_backend = "mpvpaper"
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline and self.video.poll() is None:
+                    try:
+                        if ipc(self.socket, ["get_property", "video-params"]):
+                            started = True
+                            break
+                    except (OSError, ValueError):
+                        pass
+                    time.sleep(0.05)
+            if not started:
                 self.stop_video()
                 emit(error="The video wallpaper could not start; keeping the previous frame")
                 self.current = None
@@ -303,9 +328,12 @@ class Player:
                 for message in self.read(1):
                     if "config" in message:
                         self.pending = message["config"]
-                if self.video is not None and self.video.poll() is not None:
-                    self.video = None
-                    emit(error="The video wallpaper player exited")
+                if self.video is not None:
+                    dead = (not self.video.alive()) if self.video_backend == "gslapper" else (self.video.poll() is not None)
+                    if dead:
+                        self.video = None
+                        self.video_backend = None
+                        emit(error="The video wallpaper player exited")
         except EOFError:
             pass
         finally:
