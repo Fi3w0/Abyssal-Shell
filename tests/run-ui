@@ -24,6 +24,10 @@ def find_runner():
         runner = Path(result.stdout.strip()) / "qmltestrunner"
         if result.returncode == 0 and runner.is_file():
             return str(runner)
+    for folder in ("/usr/lib/qt6/bin", "/usr/lib64/qt6/bin"):
+        runner = Path(folder) / "qmltestrunner"
+        if runner.is_file():
+            return str(runner)
     raise SystemExit("Qt Quick Test runner not found; set QML_TEST_RUNNER to its path.")
 
 
@@ -50,5 +54,7 @@ with tempfile.TemporaryDirectory(prefix="abyssal-ui-test-") as directory:
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
     env.pop("WAYLAND_DISPLAY", None)
     env.pop("DISPLAY", None)
+    # A desktop platform theme (gtk3) needs a display; the runner exits silently.
+    env.pop("QT_QPA_PLATFORMTHEME", None)
     result = subprocess.run([runner, "-input", str(root / "tests"), "-o", "-,txt"], env=env)
     raise SystemExit(result.returncode)
