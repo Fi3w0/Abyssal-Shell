@@ -30,6 +30,7 @@ class WallpaperTests(unittest.TestCase):
     def test_pause_resume_keep_the_same_player_and_do_not_reapply_on_refresh(self):
         player = wall.Player.__new__(wall.Player)
         player.video = Mock()
+        player.video_backend = 'mpvpaper'
         video = player.video
         player.socket = Path('/test.sock')
         config = {'source': '/video.mp4', 'output': 'screen-a', 'kind': 'video'}
@@ -49,6 +50,7 @@ class WallpaperTests(unittest.TestCase):
     def test_uncovered_refresh_does_not_resume_a_player_paused_by_mpvpaper(self):
         player = wall.Player.__new__(wall.Player)
         player.video = Mock()
+        player.video_backend = 'mpvpaper'
         with patch.object(wall, 'ipc') as ipc:
             player.set_paused(False)
         ipc.assert_not_called()
@@ -56,6 +58,7 @@ class WallpaperTests(unittest.TestCase):
     def test_failed_pause_is_not_recorded_as_applied(self):
         player = wall.Player.__new__(wall.Player)
         player.video = Mock()
+        player.video_backend = 'mpvpaper'
         player.socket = Path('/test.sock')
         player.requested_pause = False
         with patch.object(wall, 'ipc', side_effect=OSError('disconnected')):
@@ -71,6 +74,7 @@ class WallpaperTests(unittest.TestCase):
     def test_video_is_reaped_before_replacement(self):
         player = wall.Player.__new__(wall.Player)
         player.video = Mock()
+        player.video_backend = 'mpvpaper'
         video = player.video
         with tempfile.TemporaryDirectory() as temp:
             player.socket = Path(temp) / 'player.sock'
@@ -84,6 +88,7 @@ class WallpaperTests(unittest.TestCase):
     def test_stalled_player_is_killed_and_reaped(self):
         player = wall.Player.__new__(wall.Player)
         player.video = Mock()
+        player.video_backend = 'mpvpaper'
         video = player.video
         video.wait.side_effect = [subprocess.TimeoutExpired('mpvpaper', 2), 0]
         with tempfile.TemporaryDirectory() as temp:
@@ -102,11 +107,29 @@ class WallpaperTests(unittest.TestCase):
             player.socket = Path(temp) / 'player.sock'
             player.stop_video = Mock()
             with patch.object(wall, 'emit'), patch.object(wall, 'ipc', return_value={'w': 640}), \
+                    patch.object(wall.gslapper_backend.GslapperVideo, 'available', return_value=False), \
                     patch.object(wall.subprocess, 'Popen') as start:
                 start.return_value.poll.return_value = None
                 player.apply({'source': str(source), 'output': 'DP-1', 'kind': 'video', 'imageBackend': 'awww'})
             self.assertEqual(start.call_args.args[0][:3], ['mpvpaper', '-l', 'bottom'])
             self.assertEqual(player.current['source'], str(source))
+
+    def test_gslapper_is_preferred_when_installed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / 'video.mp4'
+            source.touch()
+            player = wall.Player.__new__(wall.Player)
+            player.current = None
+            player.sequence = 0
+            player.socket = Path(temp) / 'player.sock'
+            player.stop_video = Mock()
+            with patch.object(wall, 'emit'), patch.object(wall.gslapper_backend, 'GslapperVideo') as video, \
+                    patch.object(wall.subprocess, 'Popen') as start:
+                video.available.return_value = True
+                video.return_value.start.return_value = True
+                player.apply({'source': str(source), 'output': 'DP-1', 'kind': 'video'})
+            start.assert_not_called()
+            self.assertEqual(player.video_backend, 'gslapper')
 
     def test_incoming_video_is_not_covered_before_its_first_frame(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -119,6 +142,7 @@ class WallpaperTests(unittest.TestCase):
             player.stop_video = Mock()
             player.snapshot = Mock(return_value='/old.png')
             with patch.object(wall, 'emit') as emit, patch.object(wall, 'ipc', return_value={'w': 640}), \
+                    patch.object(wall.gslapper_backend.GslapperVideo, 'available', return_value=False), \
                     patch.object(wall.subprocess, 'Popen') as start:
                 start.return_value.poll.return_value = None
                 player.apply({'source': str(source), 'output': 'DP-1', 'kind': 'video', 'duration': 0.9, 'preset': 'undertow'})
