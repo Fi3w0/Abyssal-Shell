@@ -1,6 +1,8 @@
+Run `scripts/check` to run every suite below (niced; exits 2 on failure).
+
 Run `python3 tests/run-ui` with Qt Quick Test installed. If its runner is
-not on PATH and qtpaths cannot locate it, set `QML_TEST_RUNNER` to the
-qmltestrunner executable.
+not on PATH, in /usr/lib/qt6/bin or /usr/lib64/qt6/bin, and qtpaths cannot
+locate it, set `QML_TEST_RUNNER` to the qmltestrunner executable.
 
 These tests load the actual UI components into an offscreen Qt window,
 with fake services in a temporary directory. They do not connect to the
