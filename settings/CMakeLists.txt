@@ -52,6 +52,23 @@ set(SETTINGS_UI_FILES
   icons/motion.svg
   icons/input.svg
   qml/Main.qml
+  qml/Sections.js
+  qml/NavigationList.qml
+  qml/Sidebar.qml
+  qml/TitleBar.qml
+  qml/PageHeader.qml
+  qml/ExternalChangeBanner.qml
+  qml/RelatedPages.qml
+  qml/SaveBar.qml
+  qml/DiscardDialog.qml
+  qml/ResetDialog.qml
+  qml/DisplayConfirmDialog.qml
+  qml/Note.qml
+  qml/WallpaperPage.qml
+  qml/UpdatesPage.qml
+  qml/NotificationsPage.qml
+  qml/IdlePage.qml
+  qml/AccountPage.qml
   qml/Field.qml
   qml/JsonForm.qml
   qml/qmldir
