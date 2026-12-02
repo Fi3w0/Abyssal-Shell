@@ -27,7 +27,10 @@ class AiUsageBackendTests(unittest.TestCase):
         self.dir = Path(directory.name)
         for attr, val in (("CONFIG", str(self.dir / "ai-providers.json")),
                           ("STATE", str(self.dir / "state")),
-                          ("STATUS_CACHE", str(self.dir / "state" / "ai-status.json"))):
+                          ("STATUS_CACHE", str(self.dir / "state" / "ai-status.json")),
+                          ("KIMI_HOME", str(self.dir / "kimi-code")),
+                          ("OPENCODE_DB", str(self.dir / "no-opencode.db")),
+                          ("DATA_HOME", str(self.dir / "data"))):
             p = patch.object(ai_usage, attr, val)
             p.start()
             self.addCleanup(p.stop)
@@ -189,6 +192,8 @@ class AiUsageBackendTests(unittest.TestCase):
         self.assertEqual((prefs["costWindow"], prefs["currency"], prefs["warnAt"], prefs["critAt"]), ("30d", "€", 60, 85))
         self.assertEqual(prefs["widgetStyle"], "percent")
         self.assertEqual(prefs["rates"], [{"match": "glm", "input": 1.0, "output": 2.0, "cacheRead": 0.0, "cacheWrite": 0.0}])
+        # Only chosen keys are stored; untouched prefs keep following the defaults.
+        self.assertNotIn("hideUnavailable", ai_usage.load_config()["prefs"])
         for bad in ({"costWindow": "forever"}, {"warnAt": 95}, {"widgetStyle": "pie"}, {"widgetSource": "../x"}):
             with self.assertRaises(ValueError):
                 ai_usage.cmd_prefs(json.dumps(bad))
@@ -361,6 +366,35 @@ class AiUsageBackendTests(unittest.TestCase):
              patch.object(ai_usage, "CLAUDE_DIR", str(claude_dir)):
             later = ai_usage.probe_claude("7d", cache)
         self.assertEqual([w["used"] for w in later["windows"]], [0.0, 12.0])
+
+    def test_kimi_and_zai_quota_parsing(self):
+        plans = ai_usage.ai_usage_plans
+        now = 1_800_000_000
+        wins, _ = plans.parse_kimi({
+            "usage": {"limit": "200", "remaining": "50", "resetAt": "2027-01-15T08:00:00.123456Z"},
+            "limits": [{"window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
+                        "detail": {"limit": 40, "used": 10, "resetIn": 3600}}],
+        }, now)
+        self.assertEqual([(w["name"], round(w["used"])) for w in wins], [("5 hours", 25), ("Week", 75)])
+        self.assertEqual(wins[0]["resets_at"], now + 3600)
+        self.assertEqual(plans.parse_kimi({}, now), ([], {}))
+
+        zwins, _ = plans.parse_zai({"success": True, "data": {"limits": [
+            {"type": "TIME_LIMIT", "percentage": 4},
+            {"type": "TOKENS_LIMIT", "percentage": 61, "nextResetTime": (now + 900) * 1000}]}}, now)
+        self.assertEqual(zwins[0]["name"], "5 hours")
+        self.assertEqual(zwins[0]["resets_at"], now + 900)
+        with self.assertRaisesRegex(RuntimeError, "rejected"):
+            plans.parse_zai({"code": 1000, "msg": "x", "success": False}, now)
+
+    def test_kimi_expired_cli_login_is_a_note_not_a_refresh(self):
+        creds = self.dir / "kimi-code" / "credentials"
+        creds.mkdir(parents=True)
+        (creds / "kimi-code.json").write_text(json.dumps({"access_token": "t", "expires_at": ai_usage.NOW - 60}))
+        with patch.object(ai_usage.ai_usage_plans, "fetch_kimi") as fetch:
+            res = ai_usage.probe_kimi({"authEnv": "NO_SUCH_KIMI_KEY_ENV"})
+        fetch.assert_not_called()
+        self.assertIn("run kimi once", res["limitsNote"])
 
 
 if __name__ == "__main__":

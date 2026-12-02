@@ -29,6 +29,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai_usage_opencode  # noqa: E402
+import ai_usage_plans  # noqa: E402
 import ai_usage_pricing  # noqa: E402
 
 NOW = time.time()
@@ -62,7 +63,7 @@ DEFAULT_PREFS = {
     "showSparkline": True,
     "currency": "$",
     "refreshMinutes": 2,
-    "hideUnavailable": True,
+    "hideUnavailable": False,
     "warnAt": 70,
     "critAt": 90,
     "notify": False,
@@ -87,7 +88,7 @@ BUILTIN_CATALOG = [
         "kind": "builtin:codex", "defaultEnabled": True,
         "statusUrl": "https://status.openai.com/api/v2/status.json",
         "statusLink": "https://status.openai.com",
-        "hint": "Reads live 5h/weekly limits via ~/.codex/auth.json with ~/.codex/sessions fallback and token cost scan."
+        "hint": "Install Codex CLI and sign in with ChatGPT; limits come from ~/.codex/auth.json, tokens from ~/.codex/sessions."
     },
     {
         "id": "opencode", "name": "OpenCode", "short": "OC", "icon": "opencode",
@@ -96,10 +97,10 @@ BUILTIN_CATALOG = [
         "hint": "Reads ~/.local/share/opencode/opencode.db and splits usage by the provider that served it (DeepSeek, Kimi, Z.ai, ...)."
     },
     {
-        "id": "gemini", "name": "Gemini (AGY)", "short": "G", "icon": "gemini",
+        "id": "gemini", "name": "Antigravity", "short": "G", "icon": "gemini",
         "kind": "builtin:gemini", "defaultEnabled": True,
         "statusUrl": "", "statusLink": "https://aistudio.google.com/status",
-        "hint": "Reads Antigravity CLI (~/.gemini/antigravity-cli) transcripts for tokens, models, 5h/weekly activity and cost."
+        "hint": "Install the Antigravity CLI (agy) and run it once; its transcripts in ~/.gemini/antigravity-cli give tokens and cost."
     },
     {
         "id": "deepseek", "name": "DeepSeek", "short": "D", "icon": "deepseek",
@@ -111,7 +112,7 @@ BUILTIN_CATALOG = [
     },
     {
         "id": "openrouter", "name": "OpenRouter", "short": "R", "icon": "openrouter",
-        "kind": "builtin:openrouter", "defaultEnabled": False,
+        "kind": "builtin:openrouter", "defaultEnabled": True,
         "authEnv": "OPENROUTER_API_KEY",
         "statusUrl": "https://status.openrouter.ai/api/v2/status.json",
         "statusLink": "https://status.openrouter.ai",
@@ -119,35 +120,41 @@ BUILTIN_CATALOG = [
     },
     {
         "id": "ollama", "name": "Ollama", "short": "L", "icon": "ollama",
-        "kind": "builtin:ollama", "defaultEnabled": False,
+        "kind": "builtin:ollama", "defaultEnabled": True,
         "url": "http://127.0.0.1:11434",
         "statusUrl": "", "statusLink": "http://127.0.0.1:11434",
         "hint": "Start Ollama locally on 127.0.0.1:11434 to monitor loaded models and VRAM."
     },
     {
         "id": "copilot", "name": "GitHub Copilot", "short": "P", "icon": "copilot",
-        "kind": "builtin:copilot", "defaultEnabled": False,
+        "kind": "builtin:copilot", "defaultEnabled": True,
         "statusUrl": "https://www.githubstatus.com/api/v2/status.json",
         "statusLink": "https://www.githubstatus.com",
         "hint": "Tracks GitHub Copilot status and local ~/.config/github-copilot credentials."
     },
     {
         "id": "cursor", "name": "Cursor", "short": "U", "icon": "cursor",
-        "kind": "builtin:cursor", "defaultEnabled": False,
+        "kind": "builtin:cursor", "defaultEnabled": True,
         "statusUrl": "https://status.cursor.com/api/v2/status.json",
         "statusLink": "https://status.cursor.com",
         "hint": "Tracks Cursor service status and local Cursor workspace activity."
     },
     {
-        "id": "kimi", "name": "Kimi", "short": "K", "icon": "kimi",
-        "kind": "status_only", "defaultEnabled": False,
+        "id": "kimi", "name": "Kimi Code", "short": "K", "icon": "kimi",
+        "kind": "builtin:kimi", "defaultEnabled": True, "authEnv": "KIMI_API_KEY",
         "statusUrl": "https://status.moonshot.ai/api/v2/status.json",
         "statusLink": "https://status.moonshot.ai",
-        "hint": "Tracks Moonshot / Kimi API status. Customize in Settings > Custom Endpoints."
+        "hint": "Sign in with the kimi CLI, or use a Kimi for Coding key (OpenCode, $KIMI_API_KEY or a saved key)."
+    },
+    {
+        "id": "zai", "name": "Z.ai Coding Plan", "short": "Z", "icon": "sparkles",
+        "kind": "builtin:zai", "defaultEnabled": True, "authEnv": "ZAI_API_KEY",
+        "statusUrl": "", "statusLink": "https://z.ai",
+        "hint": "Use a Z.ai Coding Plan key (OpenCode, $ZAI_API_KEY or a saved key) for 5h quota and tool-call limits."
     },
     {
         "id": "mistral", "name": "Mistral", "short": "M", "icon": "mistral",
-        "kind": "status_only", "defaultEnabled": False,
+        "kind": "status_only", "defaultEnabled": True,
         "statusUrl": "https://status.mistral.ai/api/v2/status.json",
         "statusLink": "https://status.mistral.ai",
         "hint": "Tracks Mistral AI service status. Customize in Settings > Custom Endpoints."
@@ -231,7 +238,7 @@ def load_config():
             return d
     except (OSError, ValueError):
         pass
-    return {"enabled": {}, "custom": [], "prefs": dict(DEFAULT_PREFS)}
+    return {"enabled": {}, "custom": [], "prefs": {}}
 
 
 def _pref_ok(key, v, cur):
@@ -664,18 +671,20 @@ def resolve_api_key(pid, env_name=""):
                 return v, "saved key"
         except OSError:
             pass
-    if pid in ("deepseek", "openrouter"):
+    oc_ids = [k for k, v in OPENCODE_MERGE.items() if v == pid]
+    if oc_ids:
         oc_auth = os.path.join(DATA_HOME, "opencode", "auth.json")
         try:
             with open(oc_auth) as f:
                 d = json.load(f)
-            entry = d.get(pid) if isinstance(d, dict) else None
-            if isinstance(entry, dict):
+        except (OSError, ValueError):
+            d = {}
+        for oc_id in oc_ids:
+            entry = d.get(oc_id) if isinstance(d, dict) else None
+            if isinstance(entry, dict) and entry.get("type", "api") == "api":
                 v = str(entry.get("key") or entry.get("apiKey") or entry.get("token") or "").strip()
                 if v:
                     return v, "opencode auth"
-        except (OSError, ValueError):
-            pass
     return "", ("$" + env_name if env_name else "")
 
 
@@ -909,7 +918,8 @@ def probe_codex(cost_window, oauth_cache=None):
 
 
 # Upstreams that merge into a built-in card instead of getting their own.
-OPENCODE_MERGE = {"deepseek": "deepseek", "openrouter": "openrouter"}
+OPENCODE_MERGE = {"deepseek": "deepseek", "openrouter": "openrouter", "kimi-for-coding": "kimi",
+                  "moonshot": "kimi", "zai-coding-plan": "zai", "zai": "zai"}
 
 
 def scan_opencode(cost_window):
@@ -1149,6 +1159,50 @@ def probe_deepseek(spec, cost_window="7d", oc=None):
     }
 
 
+KIMI_HOME = os.environ.get("KIMI_CODE_HOME") or os.path.join(HOME, ".kimi-code")
+
+
+def plan_reading(fetch, token, source, no_limits_note):
+    """Shared shape for coding plans with a quota endpoint."""
+    try:
+        raw, extra = fetch(token, NOW)
+    except RuntimeError as e:
+        return {"windows": [], "billing": "plan", "limitsNote": str(e), "updated": int(NOW), "sourceLabel": source}
+    wins = _materialize_windows(raw)
+    return {"windows": wins, "billing": "subscription" if wins else "plan", "model": extra.get("plan") or "",
+            "limitsNote": "" if wins else no_limits_note, "updated": int(NOW), "sourceLabel": source}
+
+
+def probe_kimi(spec):
+    # Kimi Code CLI sign-in first (only while its token is valid: refreshing
+    # would rotate the CLI's refresh token), then a Kimi for Coding API key.
+    token, source = "", ""
+    try:
+        with open(os.path.join(KIMI_HOME, "credentials", "kimi-code.json")) as f:
+            c = json.load(f)
+        exp = float(c.get("expires_at") or 0)
+        exp = exp / 1000 if exp > 1e11 else exp
+        if c.get("access_token") and exp > NOW + 30:
+            token, source = str(c["access_token"]), "kimi CLI"
+    except (OSError, ValueError, TypeError):
+        pass
+    if not token:
+        token, source = resolve_api_key("kimi", spec.get("authEnv") or "KIMI_API_KEY")
+    if not token:
+        if os.path.isdir(KIMI_HOME):
+            return {"windows": [], "billing": "plan", "limitsNote": "Kimi CLI sign-in expired: run kimi once to refresh it.",
+                    "updated": int(NOW), "sourceLabel": "~/.kimi-code"}
+        return None
+    return plan_reading(ai_usage_plans.fetch_kimi, token, "api.kimi.com (" + source + ")", "Plan active; Kimi reports no limits right now.")
+
+
+def probe_zai(spec):
+    key, source = resolve_api_key("zai", spec.get("authEnv") or "ZAI_API_KEY")
+    if not key:
+        return None
+    return plan_reading(ai_usage_plans.fetch_zai, key, "z.ai (" + source + ")", "Plan active; Z.ai reports no limits right now.")
+
+
 def probe_copilot():
     auth_dir = os.path.join(CONFIG_HOME, "github-copilot")
     if os.path.isdir(auth_dir):
@@ -1357,6 +1411,10 @@ def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None, oc=No
         reading = probe_cursor()
     elif kind == "builtin:deepseek":
         reading = probe_deepseek(spec, cost_window, oc)
+    elif kind == "builtin:kimi":
+        reading = probe_kimi(spec)
+    elif kind == "builtin:zai":
+        reading = probe_zai(spec)
     elif kind == "http_json":
         reading = probe_http_json(spec)
     elif kind == "openai_compat":
@@ -1368,13 +1426,23 @@ def probe_provider(spec, status_cache, cost_window="7d", oauth_cache=None, oc=No
     elif kind == "status_only":
         reading = {"windows": [], "detail": st.get("description") or "Status monitor", "updated": int(NOW), "sourceLabel": "status"}
 
-    # OpenCode traffic to a merge target (e.g. OpenRouter) lands on its card.
-    u = (oc or {}).get(next((k for k, v in OPENCODE_MERGE.items() if v == spec["id"]), ""), None)
-    if u and kind != "builtin:deepseek":
-        reading = dict(reading or {"windows": [], "updated": u["updated"], "sourceLabel": "opencode.db"})
-        reading.setdefault("tokens", u["tokens"])
-        reading.setdefault("spentUsd", round(u["cost"], 2))
-        reading.setdefault("via", "OpenCode")
+    # OpenCode traffic to a merge target (Kimi, Z.ai, OpenRouter) lands on its card.
+    if kind != "builtin:deepseek":
+        for oc_id in (k for k, v in OPENCODE_MERGE.items() if v == spec["id"]):
+            u = (oc or {}).get(oc_id)
+            if not u:
+                continue
+            reading = dict(reading or {"windows": [], "billing": "api" if u["cost"] > 0 else "plan",
+                                       "updated": u["updated"], "sourceLabel": "opencode.db"})
+            reading.setdefault("tokens", u["tokens"] if u["tokens"]["total"] > 0 else None)
+            if u["cost"] > 0:
+                reading.setdefault("spentUsd", round(u["cost"], 2))
+            else:
+                reading.setdefault("estCostUsd", round(u["estCostUsd"], 2))
+            reading.setdefault("daily", u["daily"])
+            reading.setdefault("model", u["model"])
+            reading["via"] = "OpenCode"
+            break
 
     override = override or {}
     windows = (reading or {}).get("windows") or []
@@ -1479,7 +1547,8 @@ def collect_all():
     catalog = [c for c in resolved_catalog(cfg, oc) if c["id"] != "opencode"]
     providers = [probe_provider(spec, status_cache, prefs["costWindow"], oauth_cache, oc, overrides.get(spec["id"]))
                  for spec in catalog if spec.get("enabled")]
-    providers.sort(key=lambda p: p["order"])  # stable: catalog order breaks ties
+    # Stable sort: user order first, providers that are not set up last.
+    providers.sort(key=lambda p: (p["order"], not p["available"] and not p["error"]))
     by_id = {p["id"]: p for p in providers}
     claude_p = by_id.get("claude")
     codex_p = by_id.get("codex")
@@ -1542,16 +1611,18 @@ def cmd_delete(pid):
 
 
 def cmd_prefs(raw_json):
+    """Save only the keys the user set, so later default changes still apply."""
     changes = json.loads(raw_json)
     if not isinstance(changes, dict):
         raise ValueError("Prefs must be an object")
     cfg = load_config()
+    saved = dict(cfg.get("prefs")) if isinstance(cfg.get("prefs"), dict) else {}
     cur = resolved_prefs(cfg)
     for k, v in changes.items():
-        cur[k] = _pref_ok(k, v, cur)
+        saved[k] = cur[k] = _pref_ok(k, v, cur)
     if cur["warnAt"] >= cur["critAt"]:
         raise ValueError("Warning threshold must be below critical")
-    cfg["prefs"] = cur
+    cfg["prefs"] = saved
     save_config(cfg)
     return {"ok": True, "prefs": cur}
 
