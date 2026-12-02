@@ -10,6 +10,8 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
+import time
 
 
 def read(path):
@@ -143,5 +145,20 @@ def collect(drm_root=Path("/sys/class/drm"), nvidia=None, names=None):
     return list(devices.values())
 
 
+def main(argv):
+    # --watch SECONDS: one sample per line for as long as the reader lives,
+    # so the shell keeps one process for the session instead of starting
+    # Python on every poll.
+    interval = float(argv[2]) if len(argv) > 2 and argv[1] == "--watch" else 0
+    while True:
+        try:
+            print(json.dumps(collect(), allow_nan=False), flush=True)
+        except BrokenPipeError:
+            return
+        if interval <= 0:
+            return
+        time.sleep(interval)
+
+
 if __name__ == "__main__":
-    print(json.dumps(collect(), allow_nan=False))
+    main(sys.argv)
