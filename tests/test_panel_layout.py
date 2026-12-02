@@ -49,7 +49,8 @@ ShellRoot {
                        XDG_RUNTIME_DIR=str(runtime), QT_QPA_PLATFORM="offscreen",
                        QT_QUICK_BACKEND="software",
                        DBUS_SESSION_BUS_ADDRESS="unix:path=" + str(root / "no-bus"))
-            for key in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "TIDEWM_SOCKET"):
+            # A desktop platform theme (gtk3) needs a display and aborts headless.
+            for key in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "TIDEWM_SOCKET", "QT_QPA_PLATFORMTHEME"):
                 env.pop(key, None)
             command = ["qs", "-p", str(harness)]
             with (root / "shell.log").open("w+") as log:
