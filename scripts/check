@@ -1,0 +1,26 @@
+#!/bin/sh
+# Run every test suite niced. Exits 0 when all pass, 2 on any failure.
+cd "$(dirname "$0")/.." || exit 2
+failed=""
+
+run() {
+    name=$1; shift
+    echo "== $name"
+    if nice "$@"; then summary="$summary
+  ok    $name"
+    else summary="$summary
+  FAIL  $name"; failed=1
+    fi
+}
+
+run "python unit tests" python3 -m unittest discover -s tests -p 'test_*.py'
+run "qml ui tests" python3 tests/run-ui
+if [ -d settings/build ]; then
+    run "settings ctest" ctest --test-dir settings/build --output-on-failure
+else
+    summary="$summary
+  skip  settings ctest (no settings/build)"
+fi
+
+echo "== summary$summary"
+[ -z "$failed" ] || exit 2
