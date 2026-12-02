@@ -187,14 +187,14 @@ Scope {
                      detail: Appearance.fromWallpaper ? "Theme follows it" : Themes.name(Themes.activeId),
                      action: () => Shell.toggleWallpaperPicker(root.screen.name) }
         case "usage": {
-            const parts = (AiUsage.providers || []).slice(0, 3).map(p => {
-                if (typeof p.primaryUsed === "number" && Number.isFinite(p.primaryUsed))
+            const parts = (AiUsage.shown || []).slice(0, 3).map(p => {
+                if (p.showBars && typeof p.primaryUsed === "number" && Number.isFinite(p.primaryUsed))
                     return (p.short || p.name) + " " + Math.round(p.primaryUsed) + "%"
                 if (p.credits && p.credits.remaining !== undefined && p.credits.remaining !== null)
                     return (p.short || p.name) + " " + (p.credits.unit || "") + p.credits.remaining
                 return ""
             }).filter(s => s)
-            return { icon: "gauge", title: "AI usage", on: AiUsage.peak >= 70 || AiUsage.trouble, accent: AiUsage.peak >= 90 || AiUsage.trouble ? Theme.danger : Theme.warn,
+            return { icon: "gauge", title: "AI usage", on: AiUsage.level(AiUsage.peak) > 0 || AiUsage.trouble, accent: AiUsage.level(AiUsage.peak) === 2 || AiUsage.trouble ? Theme.danger : Theme.warn,
                      page: "usage", available: AiUsage.activeCount > 0,
                      detail: parts.join(" · ") || (AiUsage.activeCount > 0 ? AiUsage.activeCount + " active" : "Add providers"),
                      action: () => root.page = "usage" }

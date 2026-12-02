@@ -7,13 +7,16 @@ import "../services"
 // Dedicated Drowned Archive settings page for the CodexBar AI tracker:
 //   1. Providers        toggle built-ins (Claude, Codex, OpenCode, Gemini, ...) & custom items
 //   2. Custom Endpoints add/edit/test openai_compat, http_json, command, json_file, status_only
-//   3. Display          configure estimated API cost, tokens, limits, pace, sparkline, window, currency
+//   3. Display          cost, tokens, limits, pace, sparkline, window, currency, alerts, bar widget
+//   4. Pricing          user price overrides for the API-cost estimate
+// Expanding a provider row shows its overrides (billing, visibility, name, order).
 // Pure QtQuick, zero hardcoded colours, centered icons.
 ColumnLayout {
     id: root
 
     property bool active: false
-    property string section: "providers" // providers | endpoints | display
+    property string section: "providers" // providers | endpoints | display | pricing
+    property string expandedId: ""
 
     // Endpoint builder state
     property string editId: ""
@@ -186,7 +189,7 @@ ColumnLayout {
         ArchiveActionButton {
             objectName: "settingsTabEndpoints"
             Layout.fillWidth: true
-            text: qsTr("Custom endpoints")
+            text: qsTr("Custom")
             checked: root.section === "endpoints"
             implicitHeight: 28
             onClicked: root.section = "endpoints"
@@ -194,10 +197,18 @@ ColumnLayout {
         ArchiveActionButton {
             objectName: "settingsTabDisplay"
             Layout.fillWidth: true
-            text: qsTr("Display & metrics")
+            text: qsTr("Display")
             checked: root.section === "display"
             implicitHeight: 28
             onClicked: root.section = "display"
+        }
+        ArchiveActionButton {
+            objectName: "settingsTabPricing"
+            Layout.fillWidth: true
+            text: qsTr("Pricing")
+            checked: root.section === "pricing"
+            implicitHeight: 28
+            onClicked: root.section = "pricing"
         }
     }
 
@@ -322,9 +333,15 @@ ColumnLayout {
                         color: Theme.accent
                     }
 
-                    RowLayout {
+                    readonly property bool expanded: root.expandedId === modelData.id
+
+                    ColumnLayout {
                         id: prowLayout
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
+                        spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
                         spacing: 9
 
                         Rectangle {
@@ -352,6 +369,12 @@ ColumnLayout {
                                     text: prow.modelData.name
                                     color: Theme.text
                                     font { family: Theme.monoFont; pixelSize: 12; bold: true }
+                                }
+                                Text {
+                                    visible: !!prow.modelData.derived
+                                    text: qsTr("VIA OPENCODE")
+                                    color: Theme.overlay
+                                    font { family: Theme.monoFont; pixelSize: 9; bold: true }
                                 }
                                 Rectangle {
                                     visible: !prow.modelData.builtin
@@ -412,11 +435,32 @@ ColumnLayout {
                             onClicked: AiUsage.deleteProvider(prow.modelData.id)
                         }
 
+                        ArchiveActionButton {
+                            // OpenCode is a source split into upstream cards, so it has no card of its own.
+                            visible: prow.modelData.id !== "opencode" && !!prow.modelData.enabled
+                            objectName: "expandProvider-" + prow.modelData.id
+                            icon: prow.expanded ? "chevron-down" : "chevron-right"
+                            iconSize: 11
+                            checked: prow.expanded || Object.keys(prow.modelData.override || {}).length > 0
+                            implicitWidth: 24; implicitHeight: 24
+                            Accessible.name: qsTr("Provider options")
+                            onClicked: root.expandedId = prow.expanded ? "" : prow.modelData.id
+                        }
+
                         Switch {
                             objectName: "providerSwitch-" + prow.modelData.id
                             checked: !!prow.modelData.enabled
                             onToggled: AiUsage.toggleProvider(prow.modelData.id, !prow.modelData.enabled)
                         }
+                    }
+
+                    Loader {
+                        active: prow.expanded && !!prow.modelData.enabled
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 35
+                        sourceComponent: AiProviderOverrides { entry: prow.modelData }
+                    }
                     }
                 }
             }
@@ -622,9 +666,20 @@ ColumnLayout {
     }
 
     // ── Tab 3: Display & Metrics Preferences ────────────────────────────
-    ArchiveFrame {
+    Flickable {
+        id: displayFlick
+        objectName: "displayFlick"
         visible: root.section === "display"
         Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(460, displayFrame.implicitHeight)
+        contentHeight: displayFrame.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
+
+    ArchiveFrame {
+        id: displayFrame
+        width: displayFlick.width
         implicitHeight: displayCol.implicitHeight + 22
         cornerLength: 10
 
@@ -688,6 +743,13 @@ ColumnLayout {
                 onToggled: AiUsage.savePrefs({ showPace: !(root.prefs.showPace !== false) })
             }
             ToggleRow {
+                objectName: "toggleHideUnavailable"
+                label: qsTr("Hide providers with no data")
+                hint: qsTr("Enabled tools that are not installed stay out of the panel and bar")
+                value: root.prefs.hideUnavailable !== false
+                onToggled: AiUsage.savePrefs({ hideUnavailable: !(root.prefs.hideUnavailable !== false) })
+            }
+            ToggleRow {
                 label: qsTr("7-day activity sparkline")
                 hint: qsTr("Compact daily burn bars inside each provider card")
                 value: root.prefs.showSparkline !== false
@@ -741,6 +803,111 @@ ColumnLayout {
                     }
                 }
             }
+
+            component Heading: RowLayout {
+                property string title: ""
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 8
+                Text { text: parent.title; color: Theme.accent; font { family: Theme.monoFont; pixelSize: 10; bold: true; letterSpacing: 1.2 } }
+                Rectangle { Layout.fillWidth: true; height: 1; color: Theme.hairline }
+            }
+
+            component Stepper: RowLayout {
+                property string label: ""
+                property string key: ""
+                property int step: 5
+                readonly property int value: Number(root.prefs[key] || 0)
+                Layout.fillWidth: true
+                spacing: 4
+                Text { Layout.fillWidth: true; text: parent.label; color: Theme.text; font { family: Theme.monoFont; pixelSize: 11; bold: true } }
+                ArchiveActionButton {
+                    icon: "minus"; iconSize: 11; implicitWidth: 26; implicitHeight: 24
+                    onClicked: AiUsage.savePrefs({ [parent.key]: Math.max(5, parent.value - parent.step) })
+                }
+                Text {
+                    Layout.preferredWidth: 40
+                    horizontalAlignment: Text.AlignHCenter
+                    text: parent.value + "%"
+                    color: Theme.text
+                    font { family: Theme.monoFont; pixelSize: 12; bold: true }
+                }
+                ArchiveActionButton {
+                    icon: "plus"; iconSize: 11; implicitWidth: 26; implicitHeight: 24
+                    onClicked: AiUsage.savePrefs({ [parent.key]: Math.min(100, parent.value + parent.step) })
+                }
+            }
+
+            Heading { title: qsTr("LIMIT ALERTS") }
+            Stepper { objectName: "warnAt"; label: qsTr("Warning at"); key: "warnAt" }
+            Stepper { objectName: "critAt"; label: qsTr("Critical at"); key: "critAt" }
+            ToggleRow {
+                objectName: "toggleNotify"
+                label: qsTr("Notify when crossed")
+                hint: qsTr("One notification per 5h or weekly window and level")
+                value: root.prefs.notify === true
+                onToggled: AiUsage.savePrefs({ notify: root.prefs.notify !== true })
+            }
+
+            Heading { title: qsTr("BAR WIDGET") }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text { Layout.fillWidth: true; text: qsTr("Style"); color: Theme.text; font { family: Theme.monoFont; pixelSize: 11; bold: true } }
+                Repeater {
+                    model: [{ id: "individual", label: qsTr("Meters") }, { id: "merged", label: qsTr("Gauge") }, { id: "percent", label: qsTr("Percent") }]
+                    delegate: ArchiveActionButton {
+                        required property var modelData
+                        objectName: "widgetStyle-" + modelData.id
+                        text: modelData.label
+                        checked: (root.prefs.widgetStyle || "individual") === modelData.id
+                        implicitHeight: 25
+                        horizontalPadding: 9
+                        onClicked: AiUsage.savePrefs({ widgetStyle: modelData.id })
+                    }
+                }
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    width: 70
+                    height: 25
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Shows")
+                    color: Theme.text
+                    font { family: Theme.monoFont; pixelSize: 11; bold: true }
+                }
+                Repeater {
+                    model: [{ id: "auto", name: qsTr("With limits") }, { id: "all", name: qsTr("All") }]
+                        .concat(AiUsage.shown.map(p => ({ id: p.id, name: p.name })))
+                    delegate: ArchiveActionButton {
+                        required property var modelData
+                        objectName: "widgetSource-" + modelData.id
+                        text: modelData.name
+                        checked: (root.prefs.widgetSource || "auto") === modelData.id
+                        implicitHeight: 25
+                        horizontalPadding: 9
+                        onClicked: AiUsage.savePrefs({ widgetSource: modelData.id })
+                    }
+                }
+            }
+
+        }
+    }
+
+    }
+
+    // ── Tab 4: Pricing ──────────────────────────────────────────────────
+    ArchiveFrame {
+        visible: root.section === "pricing"
+        Layout.fillWidth: true
+        implicitHeight: pricing.implicitHeight + 24
+        cornerLength: 10
+
+        AiPricingEditor {
+            id: pricing
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
         }
     }
 }

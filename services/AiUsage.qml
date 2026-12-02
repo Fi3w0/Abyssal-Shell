@@ -12,11 +12,11 @@ Singleton {
 
     property var data: ({
         providers: [], catalog: [], claude: null, codex: null, status: {},
-        prefs: { costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2 }
+        prefs: { costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, widgetStyle: "individual", widgetSource: "auto", rates: [] }
     })
     readonly property var providers: Array.isArray(data.providers) ? data.providers : []
     readonly property var catalog: Array.isArray(data.catalog) ? data.catalog : []
-    readonly property var prefs: data.prefs || ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2 })
+    readonly property var prefs: data.prefs || ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, widgetStyle: "individual", widgetSource: "auto", rates: [] })
     readonly property var claude: data.claude
     readonly property var codex: data.codex
     readonly property var status: data.status || ({})
@@ -29,48 +29,74 @@ Singleton {
     property string error: ""
     property var pendingEdit: null
 
-    readonly property int activeCount: providers.length
+    readonly property int warnAt: Number(prefs.warnAt || 70)
+    readonly property int critAt: Number(prefs.critAt || 90)
+
+    // What the panel and widget show: unavailable providers drop out unless the
+    // user wants them, and "hide when idle" providers drop out with no activity.
+    readonly property var shown: providers.filter(p => {
+        if (!p.available && !p.error && prefs.hideUnavailable !== false) return false
+        if (p.hideIdle && !hasActivity(p)) return false
+        return true
+    })
+    readonly property var metered: shown.filter(p => p.showBars && !!p.windows && p.windows.length > 0)
+
+    readonly property int activeCount: shown.length
+    // API list-price value of usage that a plan or subscription already covers.
     readonly property real totalEstCost: {
         let sum = 0
-        for (const p of providers)
-            if (typeof p.estCostUsd === "number" && Number.isFinite(p.estCostUsd)) sum += p.estCostUsd
+        for (const p of shown)
+            if (p.billing !== "api" && p.showCost !== false && typeof p.estCostUsd === "number" && Number.isFinite(p.estCostUsd)) sum += p.estCostUsd
+        return Math.round(sum * 100) / 100
+    }
+    // Money actually billed per token (API providers).
+    readonly property real totalSpent: {
+        let sum = 0
+        for (const p of shown)
+            if (p.showCost !== false && typeof p.spentUsd === "number" && Number.isFinite(p.spentUsd)) sum += p.spentUsd
         return Math.round(sum * 100) / 100
     }
     readonly property real totalTokens: {
         let sum = 0
-        for (const p of providers)
+        for (const p of shown)
             if (p.tokens && typeof p.tokens.total === "number" && Number.isFinite(p.tokens.total)) sum += p.tokens.total
         return sum
     }
     readonly property real peak: {
         let best = -1
-        for (const p of providers) {
-            if (typeof p.primaryUsed === "number" && Number.isFinite(p.primaryUsed) && p.primaryUsed > best)
-                best = p.primaryUsed
-        }
+        for (const p of metered)
+            if (typeof p.primaryUsed === "number" && p.primaryUsed > best) best = p.primaryUsed
         return best
     }
     readonly property real weekPeak: {
         let best = -1
-        for (const p of providers) {
-            if (typeof p.secondaryUsed === "number" && Number.isFinite(p.secondaryUsed) && p.secondaryUsed > best)
-                best = p.secondaryUsed
-        }
+        for (const p of metered)
+            if (typeof p.secondaryUsed === "number" && p.secondaryUsed > best) best = p.secondaryUsed
         return best
     }
     readonly property var peakProvider: {
         let pick = null
-        let best = -1
-        for (const p of providers) {
-            if (typeof p.primaryUsed === "number" && Number.isFinite(p.primaryUsed) && p.primaryUsed > best) {
-                best = p.primaryUsed
-                pick = p
-            }
-        }
-        return pick || (providers.length ? providers[0] : null)
+        for (const p of metered)
+            if (!pick || p.primaryUsed > pick.primaryUsed) pick = p
+        return pick || (shown.length ? shown[0] : null)
     }
-    readonly property bool trouble: providers.some(p => p.status && ["major", "critical"].includes(p.status.indicator))
-    readonly property bool minorTrouble: providers.some(p => p.status && p.status.indicator === "minor")
+    readonly property bool trouble: shown.some(p => p.status && ["major", "critical"].includes(p.status.indicator))
+    readonly property bool minorTrouble: shown.some(p => p.status && p.status.indicator === "minor")
+
+    function hasActivity(p) {
+        return (p.tokens && p.tokens.total > 0) || (p.windows && p.windows.some(w => w.used > 0))
+            || (typeof p.spentUsd === "number" && p.spentUsd > 0)
+    }
+
+    // 0 normal, 1 warning, 2 critical, from the user's thresholds.
+    function level(pct) {
+        return pct >= critAt ? 2 : pct >= warnAt ? 1 : 0
+    }
+
+    function levelColor(pct, calm) {
+        const l = level(pct)
+        return l === 2 ? Theme.rose : l === 1 ? Theme.warn : (calm || Theme.accent)
+    }
 
     function used(src, name) {
         const w = src && src.windows ? src.windows.find(x => x.name === name) : null
@@ -99,6 +125,13 @@ Singleton {
         if (!id || mutator.running) return
         root.error = ""
         mutator.command = [Quickshell.shellPath("scripts/ai-usage"), "delete", String(id)]
+        mutator.running = true
+    }
+
+    function override(id, changes) {
+        if (!id || !changes || mutator.running) return
+        root.error = ""
+        mutator.command = [Quickshell.shellPath("scripts/ai-usage"), "override", String(id), JSON.stringify(changes)]
         mutator.running = true
     }
 
@@ -131,6 +164,27 @@ Singleton {
         root.testError = ""
     }
 
+    // Last seen level per provider window ("id|name|resets_at" -> 0..2). The first
+    // reading only records levels, so restarting the shell never re-alerts.
+    property var seenLevels: ({})
+    property bool primed: false
+
+    function checkThresholds() {
+        const next = {}
+        for (const p of metered) {
+            for (const w of p.windows) {
+                const key = p.id + "|" + w.name + "|" + (w.resets_at || "")
+                const lvl = level(w.used || 0)
+                next[key] = lvl
+                if (primed && prefs.notify && lvl > (seenLevels[key] || 0))
+                    Notifications.push("AI usage", qsTr("%1 %2 at %3%").arg(p.name).arg(w.name).arg(Math.round(w.used)),
+                                       lvl === 2 ? qsTr("Critical: past %1%.").arg(critAt) : qsTr("Past the %1% warning.").arg(warnAt), "", null)
+            }
+        }
+        seenLevels = next
+        primed = true
+    }
+
     Process {
         id: runner
         command: [Quickshell.shellPath("scripts/ai-usage")]
@@ -138,7 +192,10 @@ Singleton {
             onStreamFinished: {
                 try {
                     const parsed = JSON.parse(text)
-                    if (parsed && typeof parsed === "object") root.data = parsed
+                    if (parsed && typeof parsed === "object") {
+                        root.data = parsed
+                        root.checkThresholds()
+                    }
                 } catch (e) {}
             }
         }

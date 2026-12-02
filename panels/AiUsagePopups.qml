@@ -22,11 +22,13 @@ Item {
         if (p.error) return p.error
         const parts = []
         const cur = (AiUsage.prefs && AiUsage.prefs.currency) || "$"
-        const wins = Array.isArray(p.windows) ? p.windows : []
+        const wins = p.showBars && p.windows && p.windows.length ? p.windows : []
         for (let i = 0; i < Math.min(2, wins.length); i++)
             parts.push((wins[i].name || "Quota") + " " + Math.round(wins[i].used || 0) + "%")
-        if (typeof p.estCostUsd === "number" && Number.isFinite(p.estCostUsd) && p.estCostUsd > 0)
-            parts.push("~" + cur + p.estCostUsd.toFixed(2))
+        if (typeof p.spentUsd === "number" && Number.isFinite(p.spentUsd) && p.spentUsd > 0)
+            parts.push(cur + p.spentUsd.toFixed(2) + " spent")
+        else if (p.billing !== "api" && typeof p.estCostUsd === "number" && Number.isFinite(p.estCostUsd) && p.estCostUsd > 0)
+            parts.push("≈" + cur + p.estCostUsd.toFixed(2))
         if (p.tokens && p.tokens.total > 0) {
             const t = p.tokens.total
             parts.push(t >= 1e6 ? (t / 1e6).toFixed(1) + "M tok" : t >= 1e3 ? (t / 1e3).toFixed(0) + "K tok" : t + " tok")
@@ -75,7 +77,7 @@ Item {
                 }
 
                 Repeater {
-                    model: AiUsage.providers
+                    model: AiUsage.shown
                     delegate: ColumnLayout {
                         required property var modelData
                         Layout.fillWidth: true

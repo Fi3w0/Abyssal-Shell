@@ -3,8 +3,11 @@ import QtQuick
 QtObject {
     property var providers: []
     property var catalog: []
-    property var prefs: ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2 })
-    property int activeCount: providers.length
+    property var prefs: ({ costWindow: "7d", showCost: true, showTokens: true, showLimits: true, showPace: true, showSparkline: true, currency: "$", refreshMinutes: 2, hideUnavailable: true, warnAt: 70, critAt: 90, notify: false, widgetStyle: "individual", widgetSource: "auto", rates: [] })
+    property var shown: providers.filter(p => p.available || p.error)
+    property var metered: shown.filter(p => p.showBars && p.windows && p.windows.length > 0)
+    property int activeCount: shown.length
+    property real totalSpent: 0
     property real totalEstCost: 0
     property real totalTokens: 0
     property real peak: -1
@@ -20,6 +23,9 @@ QtObject {
     property string error: ""
     property var pendingEdit: null
     property var calls: []
+    function level(pct) { return pct >= prefs.critAt ? 2 : pct >= prefs.warnAt ? 1 : 0 }
+    function levelColor(pct, calm) { const l = level(pct); return l === 2 ? "#ff5577" : l === 1 ? "#ffaa33" : (calm || "#8877ff") }
+    function override(id, changes) { calls = calls.concat([["override", id, changes]]) }
     function refresh() { calls = calls.concat([["refresh"]]) }
     function toggleProvider(id, enabled) { calls = calls.concat([["toggle", id, !!enabled]]) }
     function saveProvider(spec) { calls = calls.concat([["save", spec]]) }

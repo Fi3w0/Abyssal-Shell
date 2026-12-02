@@ -2,10 +2,10 @@ import QtQuick
 import "../components"
 import "../services"
 
-// CodexBar-style AI usage bar widget: supports Merged mode (compact peak gauge)
-// and Individual mode (per-provider marks with primary/secondary underline
-// meters and incident dots). Pure QtQuick; lazy-loads hover popup. Zero
-// hardcoded colours; every icon is centered explicitly.
+// AI usage bar widget. Styles: individual (per-provider marks with 5h/weekly
+// underline meters), merged (one peak gauge) and percent (marks with the 5h %).
+// Style and source come from AI usage settings; a widget's own layout options
+// (mode, show) override them. Meters are drawn only from real quota windows.
 Item {
     id: root
 
@@ -13,26 +13,31 @@ Item {
     readonly property var opts: ctx && ctx.options ? ctx.options : ({})
     readonly property bool vertical: ctx ? ctx.vertical : false
 
-    readonly property string mode: opts.mode || "individual" // merged | individual
+    readonly property var prefs: AiUsage.prefs || ({})
+    readonly property string mode: opts.mode || prefs.widgetStyle || "individual" // individual | merged | percent
+    readonly property bool percent: mode === "percent" && !vertical // no room for text on side bars
+    readonly property string source: opts.show || prefs.widgetSource || "auto" // auto | all | <provider id>
     readonly property bool weekly: opts.weekly !== false
     readonly property int maxBarProviders: Math.max(1, Math.min(8, Number(opts.maxBarProviders ?? 5) || 5))
     readonly property bool hoverCardEnabled: opts.hoverCard !== false
     readonly property bool open: Shell.detail !== null && Shell.detail.page === "usage" && Shell.detail.output === (ctx ? ctx.output : "")
 
+    // auto: providers with quota meters, else everything shown; all: everything
+    // shown; an id pins one provider.
     readonly property var providers: {
-        const list = AiUsage.providers || []
-        if (opts.show && opts.show !== "both" && opts.show !== "all") {
-            const filtered = list.filter(p => p.id === opts.show)
-            if (filtered.length) return filtered
+        const list = AiUsage.shown || []
+        if (source !== "auto" && source !== "all" && source !== "both") {
+            const pinned = list.filter(p => p.id === source)
+            if (pinned.length) return pinned
         }
-        return list.slice(0, maxBarProviders)
+        const metered = AiUsage.metered || []
+        return (source === "auto" && metered.length ? metered : list).slice(0, maxBarProviders)
     }
 
     readonly property bool shown: providers.length > 0 || opts.whenEmpty === "show"
     readonly property real peak: AiUsage.peak
     readonly property color peakTint: AiUsage.trouble ? Theme.danger
-        : peak >= 90 ? Theme.rose
-        : peak >= 70 ? Theme.warn
+        : AiUsage.level(peak) > 0 ? AiUsage.levelColor(peak)
         : AiUsage.minorTrouble ? Theme.warn
         : Theme.accent
 
@@ -46,7 +51,7 @@ Item {
     readonly property real minimumContentHeight: (mode === "merged" ? mergedRow.implicitHeight : meters.implicitHeight) + 2
 
     function levelColor(v) {
-        return v >= 90 ? Theme.rose : v >= 70 ? Theme.warn : Theme.accent
+        return AiUsage.levelColor(v)
     }
 
     onOpenChanged: { hoverDelay.stop(); hoverOpen = false }
@@ -83,7 +88,7 @@ Item {
             visible: !root.vertical
             anchors.verticalCenter: parent.verticalCenter
             text: root.peak >= 0 ? Math.round(root.peak) + "%" : (AiUsage.weekPeak >= 0 ? Math.round(AiUsage.weekPeak) + "%" : String(AiUsage.activeCount))
-            color: root.peak >= 70 ? root.peakTint : Theme.text
+            color: AiUsage.level(root.peak) > 0 ? root.peakTint : Theme.text
             font { family: Theme.monoFont; pixelSize: 11; bold: true }
         }
 
@@ -110,7 +115,7 @@ Item {
                     readonly property real wv: Math.max(0, AiUsage.weekPeak)
                     width: wv > 0 ? Math.max(3, parent.width * Math.min(1, wv / 100)) : 0
                     height: parent.height; radius: 1
-                    color: wv >= 90 ? Theme.rose : wv >= 70 ? Theme.warn : Theme.cyan
+                    color: AiUsage.levelColor(wv, Theme.cyan)
                     Behavior on width { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                 }
             }
@@ -130,29 +135,39 @@ Item {
             delegate: Item {
                 id: tool
                 required property var modelData
-                readonly property var used: typeof modelData.primaryUsed === "number" && Number.isFinite(modelData.primaryUsed) ? Math.max(0, Math.min(100, modelData.primaryUsed)) : null
-                readonly property var weekUsed: typeof modelData.secondaryUsed === "number" && Number.isFinite(modelData.secondaryUsed) ? Math.max(0, Math.min(100, modelData.secondaryUsed)) : null
-                readonly property var rolling: modelData.rolling || null
-                readonly property bool hasRolling: !!(rolling && (rolling.fiveHourTokens > 0 || rolling.weekTokens > 0))
-                readonly property real rolling5hPct: hasRolling && rolling.weekTokens > 0 ? Math.min(100, (rolling.fiveHourTokens / rolling.weekTokens) * 100) : 0
-                readonly property color tint: modelData.error ? Theme.danger : used !== null ? root.levelColor(used) : modelData.local ? Theme.cyan : Theme.accent
+                readonly property bool metered: !!modelData.showBars && !!modelData.windows && modelData.windows.length > 0
+                readonly property var used: metered && typeof modelData.primaryUsed === "number" ? Math.max(0, Math.min(100, modelData.primaryUsed)) : null
+                readonly property var weekUsed: metered && typeof modelData.secondaryUsed === "number" ? Math.max(0, Math.min(100, modelData.secondaryUsed)) : null
+                readonly property color tint: modelData.error ? Theme.danger : used !== null ? root.levelColor(used) : Theme.accent
                 readonly property string incident: modelData.status ? modelData.status.indicator : "none"
 
-                width: 20
-                height: root.weekly ? 25 : 21
+                width: root.percent ? 22 + pct.implicitWidth : 20
+                height: root.percent ? 20 : root.weekly ? 25 : 21
+
+                Text {
+                    id: pct
+                    visible: root.percent
+                    x: 22
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tool.used !== null ? Math.round(tool.used) + "%" : "–"
+                    color: tool.used !== null && AiUsage.level(tool.used) > 0 ? tool.tint : Theme.text
+                    font { family: Theme.monoFont; pixelSize: 11; bold: true }
+                }
 
                 Item {
-                    width: 20; height: 16
+                    width: 20; height: root.percent ? 20 : 16
                     Icon {
                         anchors.centerIn: parent
                         name: tool.modelData.icon || "gauge"
                         size: 16
-                        color: tool.used !== null && tool.used >= 90 ? Theme.rose : Theme.text
+                        color: tool.used !== null && AiUsage.level(tool.used) === 2 ? Theme.rose : Theme.text
                     }
                 }
 
                 // Dual usage lines: top = 5-hour limit/activity (3px), bottom = Weekly (2px).
                 Column {
+                    objectName: "widgetMeters"
+                    visible: !root.percent && tool.metered
                     y: 18
                     width: 20
                     spacing: 2
@@ -161,7 +176,7 @@ Item {
                         width: parent.width; height: 3; radius: 1
                         color: Theme.alpha(Theme.text, 0.24)
                         Rectangle {
-                            readonly property real pct: tool.used !== null ? tool.used : (tool.hasRolling ? tool.rolling5hPct : (tool.modelData.available ? 18 : 0))
+                            readonly property real pct: tool.used !== null ? tool.used : 0
                             width: pct > 0 ? Math.max(3, parent.width * Math.min(1, pct / 100)) : 0
                             height: parent.height; radius: 1
                             color: tool.tint
@@ -174,12 +189,10 @@ Item {
                         width: parent.width; height: 2; radius: 1
                         color: Theme.alpha(Theme.text, 0.18)
                         Rectangle {
-                            readonly property real wpct: tool.weekUsed !== null ? tool.weekUsed : (tool.hasRolling && tool.rolling.weekTokens > 0 ? 100 : 0)
+                            readonly property real wpct: tool.weekUsed !== null ? tool.weekUsed : 0
                             width: wpct > 0 ? Math.max(3, parent.width * Math.min(1, wpct / 100)) : 0
                             height: parent.height; radius: 1
-                            color: tool.weekUsed !== null
-                                ? (tool.weekUsed >= 90 ? Theme.rose : tool.weekUsed >= 70 ? Theme.warn : Theme.cyan)
-                                : Theme.alpha(Theme.cyan, 0.7)
+                            color: AiUsage.levelColor(wpct, Theme.cyan)
                             Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                         }
                     }

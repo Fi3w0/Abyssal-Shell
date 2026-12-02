@@ -36,7 +36,8 @@ with tempfile.TemporaryDirectory(prefix="abyssal-ui-test-") as directory:
     sources = ["panels/ClipboardPanel.qml", "panels/UpdatesPanel.qml", "panels/AiUsagePanel.qml", "panels/AiUsageSettingsPage.qml", "widgets/Updates.qml", "widgets/AiUsage.qml", "widgets/Network.qml", "components/WindowCards.qml"]
     sources += ["components/" + name for name in
                 ("Icon.qml", "Icons.js", "NotificationTargets.js", "TextButton.qml", "BarButton.qml", "StatChip.qml", "Switch.qml",
-                 "ArchiveFrame.qml", "ArchiveActionButton.qml", "ArchiveColorPicker.qml", "UpdateTableRow.qml", "AiProviderCard.qml")]
+                 "ArchiveFrame.qml", "ArchiveActionButton.qml", "ArchiveColorPicker.qml", "UpdateTableRow.qml", "AiFormat.js", "AiLimitBar.qml", "AiProviderTab.qml",
+                 "AiOverviewRow.qml", "AiProviderDetail.qml", "AiProviderOverrides.qml", "AiPricingEditor.qml")]
     for source in sources:
         shutil.copy2(repo / source, root / source)
     shutil.copytree(repo / "tests/ui/fixtures", root / "services")

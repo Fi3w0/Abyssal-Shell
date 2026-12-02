@@ -3,20 +3,17 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import "../components"
 import "../services"
+import "../components/AiFormat.js" as Fmt
 
-// CodexBar-style universal AI usage dashboard in Drowned Archive style:
-// Overview total cost/token KPI strip, quick 24h/7d/30d window switcher,
-// provider tabs with filled brand icons and status edges, visual 5h/weekly
-// gauges + pace ticks + sparklines, and a dedicated Settings button.
-// Pure QtQuick, zero hardcoded colours, centered icons.
+// AI usage panel: an icon switcher (Overview + one mark per provider, each
+// with a tiny readout), then either the overview list or one provider's
+// detail. Limit bars appear only for subscriptions with real quota windows.
 ColumnLayout {
     id: root
 
     property bool showBack: false
     property bool active: false
     signal back()
-
-    spacing: 10
 
     property string selectedTab: "overview" // overview | <provider id>
 
@@ -26,37 +23,25 @@ ColumnLayout {
 
     readonly property var prefs: AiUsage.prefs || ({})
     readonly property string currency: prefs.currency || "$"
-    readonly property string costWindow: prefs.costWindow || "7d"
-    readonly property bool showCost: prefs.showCost !== false
-    readonly property bool showTokens: prefs.showTokens !== false
+    readonly property var selected: selectedTab === "overview" ? null : (AiUsage.shown.find(p => p.id === selectedTab) || null)
+    // Kept for callers and tests: what the current tab shows.
+    readonly property var visibleProviders: selected ? [selected] : AiUsage.shown
 
-    readonly property var visibleProviders: {
-        if (selectedTab === "overview") return AiUsage.providers
-        const found = AiUsage.providers.filter(p => p.id === selectedTab)
-        return found.length ? found : AiUsage.providers
+    // A provider that disappears (disabled, hidden) drops back to Overview.
+    onSelectedChanged: if (selectedTab !== "overview" && !selected && AiUsage.providers.length) selectedTab = "overview"
+
+    spacing: 10
+
+    component Total: ColumnLayout {
+        property string label: ""
+        property string value: ""
+        property color tint: Theme.text
+        spacing: 1
+        Text { text: label; color: Theme.overlay; font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 0.8 } }
+        Text { text: value; color: tint; font { family: Theme.monoFont; pixelSize: 15; bold: true } }
     }
 
-    function fmtTokens(n) {
-        n = Number(n || 0)
-        if (n >= 1e9) return (n / 1e9).toFixed(2) + "B"
-        if (n >= 1e6) return (n / 1e6).toFixed(2) + "M"
-        if (n >= 1e3) return (n / 1e3).toFixed(1) + "K"
-        return String(Math.round(n))
-    }
-
-    function fmtCost(usd) {
-        const v = Number(usd || 0)
-        return currency + (v >= 100 ? v.toFixed(0) : v.toFixed(2))
-    }
-
-    function statusDotColor(p) {
-        const ind = p && p.status ? p.status.indicator : "unknown"
-        if (p && p.error) return Theme.danger
-        if (p && p.local) return Theme.cyan
-        return ind === "none" ? Theme.success : ind === "minor" ? Theme.warn : ind === "unknown" ? Theme.overlay : Theme.danger
-    }
-
-    // ── Header Bar ──────────────────────────────────────────────────────
+    // ── Header ──────────────────────────────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
@@ -70,41 +55,17 @@ ColumnLayout {
             onClicked: root.back()
         }
 
-        Item {
-            Layout.preferredWidth: 20
-            Layout.preferredHeight: 20
-            Layout.alignment: Qt.AlignVCenter
-            Icon { anchors.centerIn: parent; name: "gauge"; size: 17; color: Theme.accent }
-        }
+        Icon { name: "gauge"; size: 17; color: Theme.accent }
 
         Text {
+            Layout.fillWidth: true
             text: qsTr("AI USAGE")
             color: Theme.text
             font { family: Theme.monoFont; pixelSize: 13; bold: true; letterSpacing: 1.4 }
         }
 
-        Rectangle {
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: Math.max(58, activeBadge.implicitWidth + 12)
-            implicitHeight: 20
-            radius: 5
-            color: AiUsage.trouble ? Theme.alpha(Theme.danger, 0.16) : Theme.alpha(Theme.success, 0.14)
-            border.width: 1
-            border.color: AiUsage.trouble ? Theme.alpha(Theme.danger, 0.4) : Theme.alpha(Theme.success, 0.36)
-            Text {
-                id: activeBadge
-                anchors.centerIn: parent
-                text: qsTr("%1 ACTIVE").arg(AiUsage.activeCount)
-                color: AiUsage.trouble ? Theme.danger : Theme.success
-                font { family: Theme.monoFont; pixelSize: 10; bold: true }
-            }
-        }
-
-        Item { Layout.fillWidth: true }
-
-        // Quick window switcher (24h / 7d / 30d).
         Row {
-            visible: root.showCost || root.showTokens
+            visible: root.prefs.showCost !== false || root.prefs.showTokens !== false
             spacing: 3
             Repeater {
                 model: [{ id: "today", label: "24h" }, { id: "7d", label: "7d" }, { id: "30d", label: "30d" }]
@@ -112,7 +73,7 @@ ColumnLayout {
                     required property var modelData
                     objectName: "windowBtn-" + modelData.id
                     text: modelData.label
-                    checked: root.costWindow === modelData.id
+                    checked: (root.prefs.costWindow || "7d") === modelData.id
                     implicitHeight: 24
                     horizontalPadding: 7
                     onClicked: AiUsage.savePrefs({ costWindow: modelData.id })
@@ -145,107 +106,51 @@ ColumnLayout {
         }
     }
 
-    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.hairline }
-
-    // ── Combined Telemetry Summary Strip (Overview) ─────────────────────
+    // ── Icon switcher ───────────────────────────────────────────────────
     ArchiveFrame {
-        visible: root.selectedTab === "overview" && AiUsage.providers.length > 0 && ((root.showCost && AiUsage.totalEstCost > 0) || (root.showTokens && AiUsage.totalTokens > 0))
+        visible: AiUsage.shown.length > 0
         Layout.fillWidth: true
-        implicitHeight: 48
+        implicitHeight: 58
         cornerLength: 8
 
-        RowLayout {
-            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-            spacing: 12
+        Flickable {
+            anchors { fill: parent; margins: 6 }
+            contentWidth: tabs.implicitWidth
+            flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
 
-            Column {
-                visible: root.showCost
-                spacing: 1
-                Text {
-                    text: qsTr("TOTAL EST. API (%1)").arg(root.costWindow.toUpperCase())
-                    color: Theme.overlay
-                    font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 0.9 }
-                }
-                Text {
-                    text: root.fmtCost(AiUsage.totalEstCost)
-                    color: Theme.accent
-                    font { family: Theme.monoFont; pixelSize: 14; bold: true }
-                }
-            }
+            Row {
+                id: tabs
+                spacing: 4
 
-            Rectangle { visible: root.showCost && root.showTokens; width: 1; Layout.fillHeight: true; Layout.topMargin: 8; Layout.bottomMargin: 8; color: Theme.hairline }
-
-            Column {
-                visible: root.showTokens
-                spacing: 1
-                Text {
-                    text: qsTr("TOTAL TOKENS")
-                    color: Theme.overlay
-                    font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 0.9 }
+                AiProviderTab {
+                    objectName: "tabOverview"
+                    icon: "grid"
+                    caption: qsTr("ALL")
+                    selected: root.selectedTab === "overview"
+                    onClicked: root.selectedTab = "overview"
                 }
-                Text {
-                    text: root.fmtTokens(AiUsage.totalTokens)
-                    color: Theme.text
-                    font { family: Theme.monoFont; pixelSize: 14; bold: true }
-                }
-            }
 
-            Item { Layout.fillWidth: true }
+                Rectangle { width: 1; height: 30; anchors.verticalCenter: parent.verticalCenter; color: Theme.hairline }
 
-            Column {
-                visible: AiUsage.peak >= 0
-                spacing: 1
-                Text {
-                    anchors.right: parent.right
-                    text: qsTr("PEAK LIMIT")
-                    color: Theme.overlay
-                    font { family: Theme.monoFont; pixelSize: 9; bold: true; letterSpacing: 0.9 }
-                }
-                Text {
-                    anchors.right: parent.right
-                    text: Math.round(AiUsage.peak) + "%"
-                    color: AiUsage.peak >= 90 ? Theme.rose : AiUsage.peak >= 70 ? Theme.warn : Theme.cyan
-                    font { family: Theme.monoFont; pixelSize: 14; bold: true }
+                Repeater {
+                    model: AiUsage.shown
+                    delegate: AiProviderTab {
+                        required property var modelData
+                        objectName: "tabProvider-" + modelData.id
+                        provider: modelData
+                        selected: root.selectedTab === modelData.id
+                        onClicked: root.selectedTab = modelData.id
+                    }
                 }
             }
         }
     }
 
-    // ── Provider Switcher Tabs (with filled brand icons) ────────────────
-    Flow {
-        visible: AiUsage.providers.length > 0
-        Layout.fillWidth: true
-        spacing: 6
-
-        ArchiveActionButton {
-            objectName: "tabOverview"
-            text: qsTr("Overview")
-            checked: root.selectedTab === "overview"
-            implicitHeight: 26
-            horizontalPadding: 9
-            onClicked: root.selectedTab = "overview"
-        }
-
-        Repeater {
-            model: AiUsage.providers
-            delegate: ArchiveActionButton {
-                required property var modelData
-                objectName: "tabProvider-" + modelData.id
-                icon: modelData.icon || "gauge"
-                iconSize: 14
-                text: modelData.name
-                checked: root.selectedTab === modelData.id
-                edgeColor: root.statusDotColor(modelData)
-                implicitHeight: 26
-                horizontalPadding: 9
-                onClicked: root.selectedTab = modelData.id
-            }
-        }
-    }
-
-    // ── Empty State ─────────────────────────────────────────────────────
+    // ── Empty state ─────────────────────────────────────────────────────
     ArchiveFrame {
-        visible: AiUsage.providers.length === 0
+        visible: AiUsage.shown.length === 0
         Layout.fillWidth: true
         implicitHeight: 112
         cornerLength: 10
@@ -255,7 +160,7 @@ ColumnLayout {
             spacing: 8
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: qsTr("No AI providers enabled")
+                text: AiUsage.providers.length ? qsTr("No provider has data yet") : qsTr("No AI providers enabled")
                 color: Theme.subtext
                 font { family: Theme.monoFont; pixelSize: 12 }
             }
@@ -272,37 +177,73 @@ ColumnLayout {
         }
     }
 
-    // ── Provider Cards List ─────────────────────────────────────────────
+    // ── Content ─────────────────────────────────────────────────────────
     Flickable {
-        visible: root.visibleProviders.length > 0
+        visible: AiUsage.shown.length > 0
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(cardsCol.implicitHeight, 480)
-        contentHeight: cardsCol.implicitHeight
+        Layout.preferredHeight: Math.min(content.implicitHeight, 460)
+        contentHeight: content.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
 
         ColumnLayout {
-            id: cardsCol
+            id: content
             width: parent.width
             spacing: 8
 
+            // Overview totals: plan value, money billed, tokens, highest limit.
+            RowLayout {
+                visible: !root.selected
+                Layout.fillWidth: true
+                Layout.bottomMargin: 4
+                spacing: 16
+
+                Total {
+                    visible: root.prefs.showCost !== false && AiUsage.totalEstCost > 0
+                    label: qsTr("API EQUIV · %1").arg(Fmt.windowLabel(root.prefs.costWindow))
+                    value: "≈" + Fmt.money(AiUsage.totalEstCost, root.currency)
+                    tint: Theme.accent
+                }
+                Total {
+                    visible: root.prefs.showCost !== false && AiUsage.totalSpent > 0
+                    label: qsTr("SPENT · %1").arg(Fmt.windowLabel(root.prefs.costWindow))
+                    value: Fmt.money(AiUsage.totalSpent, root.currency)
+                }
+                Total {
+                    visible: root.prefs.showTokens !== false && AiUsage.totalTokens > 0
+                    label: qsTr("TOKENS")
+                    value: Fmt.tokens(AiUsage.totalTokens)
+                }
+                Item { Layout.fillWidth: true }
+                Total {
+                    visible: AiUsage.peak >= 0
+                    label: qsTr("PEAK 5H")
+                    value: Math.round(AiUsage.peak) + "%"
+                    tint: AiUsage.levelColor(AiUsage.peak, Theme.text)
+                }
+            }
+
             Repeater {
-                model: root.visibleProviders
-                delegate: AiProviderCard {
+                model: root.selected ? [] : AiUsage.shown
+                delegate: AiOverviewRow {
                     required property var modelData
-                    required property int index
                     Layout.fillWidth: true
                     provider: modelData
+                    onClicked: root.selectedTab = modelData.id
+                }
+            }
+
+            Loader {
+                active: !!root.selected
+                visible: active
+                Layout.fillWidth: true
+                sourceComponent: AiProviderDetail {
+                    provider: root.selected
                     now: root.now
-                    featured: root.selectedTab !== "overview" || index === 0
                     onEditRequested: p => {
                         AiUsage.pendingEdit = p
                         Shell.openPage("usage-settings")
-                    }
-                    onDeleteRequested: id => {
-                        if (root.selectedTab === id) root.selectedTab = "overview"
-                        AiUsage.deleteProvider(id)
                     }
                 }
             }
