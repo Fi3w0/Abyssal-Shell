@@ -186,11 +186,16 @@ good-looking, following the active theme, without the odd options.
       quick-menu tile toggles the last used one, VPN section with switches
       on the Wi-Fi page, shield badge on the network widget while one is up.
       Hidden while none are set up.
-- [x] **Claude Code and Codex usage widget.** Claude: `scripts/claude-statusline`
-      as Claude Code's status line saves its rate_limits (no token use).
-      Codex: newest rate_limits in ~/.codex/sessions. Status pages of
-      Claude and OpenAI. Bar widget (two rings), quick-menu tile, panel
-      with 5-hour / weekly bars and reset times.
+- [x] **AI usage (CodexBar-style).** scripts/ai-usage collects every provider
+      with a billing kind: subscriptions (Claude, Codex, Kimi Code, Z.ai) get
+      5h/weekly bars from their quota APIs; API and plan providers show
+      balance, spend, tokens and API-equivalent cost, never bars. OpenCode
+      usage is split by the upstream that served it. Panel: icon switcher,
+      overview list, per-provider detail. Settings: per-provider overrides,
+      limit alerts, bar widget style/source, price overrides.
+      Not verified against live data: Codex and Antigravity (not installed
+      on the laptop), Z.ai quota shape (key rejected), Kimi limits (account
+      reports none).
 
 ## Later
 
