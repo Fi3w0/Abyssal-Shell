@@ -52,8 +52,11 @@ class GslapperVideo:
 
     def start(self, timeout=5.0):
         self.socket.unlink(missing_ok=True)
+        # Abyssal already pauses videos when the output is covered. Do not add
+        # gSlapper's -p: its auto-pause can stay latched after a layer surface
+        # stops receiving frame callbacks, leaving the wallpaper frozen.
         args = [
-            "gslapper", "-l", "bottom", "-p", "-I", str(self.socket),
+            "gslapper", "-l", "bottom", "-I", str(self.socket),
             "-o", self._options(), self.output, self.source,
         ]
         self.process = subprocess.Popen(
